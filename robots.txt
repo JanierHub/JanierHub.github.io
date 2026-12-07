@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://janierhub.github.io/sitemap.xml
