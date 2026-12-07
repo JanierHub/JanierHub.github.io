@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="es-CO"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calculadora de notas universitarias · Cuánto necesito para pasar (escala 0 a 5)</title><meta name="description" content="Calcula cuánto necesitas en el final para pasar con 3.0, tu nota definitiva y tu promedio ponderado por créditos. Escala de 0 a 5 de Colombia."><link rel="canonical" href="https://janierhub.github.io/notas/">
+<link rel="stylesheet" href="../estilos.css"><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6552617333444528" crossorigin="anonymous"></script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "¿Cuánto necesito sacar en el final para pasar?", "acceptedAnswer": {"@type": "Answer", "text": "Resta a 3.0 lo que ya llevas acumulado (cada nota por su porcentaje) y divide el resultado entre el porcentaje que falta. La calculadora lo hace por ti."}}, {"@type": "Question", "name": "¿Cómo se calcula la nota definitiva?", "acceptedAnswer": {"@type": "Answer", "text": "Se multiplica cada nota por su porcentaje y se suman los resultados. Por ejemplo, 3.5 en un corte del 30 % aporta 1,05 a la definitiva."}}, {"@type": "Question", "name": "¿Cómo saco mi promedio del semestre?", "acceptedAnswer": {"@type": "Answer", "text": "Multiplica la definitiva de cada materia por sus créditos, suma esos resultados y divide entre el total de créditos. Es un promedio ponderado."}}, {"@type": "Question", "name": "¿Qué pasa si la nota necesaria es mayor que 5.0?", "acceptedAnswer": {"@type": "Answer", "text": "Significa que, con lo acumulado, ya no es posible llegar a la nota mínima aunque saques 5.0 en lo que falta."}}]}</script></head><body>
+<header><div class="c"><a class="logo" href="../"><b>JF</b> Herramientas</a>
+<nav><a href="../notas/">Notas</a><a href="../cuenta-de-cobro/">Cuenta de cobro</a><a href="https://nomina-facil-psi.vercel.app/">Nómina</a><a href="../servicios/">Servicios</a></nav></div></header>
+<main><section class="hero"><div class="c"><span class="tag">Escala de 0 a 5</span><h1>Calculadora de notas: ¿cuánto necesito para pasar?</h1>
+<p>Ingresa tus notas y porcentajes. Te decimos tu acumulado y cuánto necesitas en lo que falta para pasar.</p></div></section>
+<div class="c"><div class="calc"><div class="panel"><h2 style="margin-top:0">Notas de la materia</h2>
+<div id="filas"></div><button class="btn s" type="button" id="mas">+ Agregar nota</button>
+<div class="row"><div><label for="min">Nota para aprobar</label><input id="min" type="number" step="0.1" value="3.0"></div>
+<div><label for="max">Nota máxima</label><input id="max" type="number" step="0.1" value="5.0"></div></div></div>
+<div class="panel" aria-live="polite"><h2 style="margin-top:0">Resultado</h2><div id="res"></div></div></div>
+<div class="calc"><div class="panel"><h2 style="margin-top:0">Promedio del semestre</h2><p class="nota">Definitiva y créditos de cada materia.</p>
+<div id="mats"></div><button class="btn s" type="button" id="masm">+ Agregar materia</button></div>
+<div class="panel" aria-live="polite"><h2 style="margin-top:0">Promedio ponderado</h2><div id="resm"></div></div></div>
+<article class="art"><h2 style="margin-top:0">Cómo calcular tu nota en la universidad</h2>
+<p>En Colombia la mayoría de universidades califican de 0 a 5 y se aprueba con 3.0. La nota definitiva es la suma de cada nota multiplicada por su porcentaje.</p>
+<p><b>Ejemplo:</b> si tienes 3.2 en un corte del 30 % y 2.8 en otro del 30 %, llevas 0,96 + 0,84 = 1,80. Te falta un 40 %, así que necesitas (3,0 − 1,80) ÷ 0,40 = <b>3.0</b> en el final.</p>
+<h3>¿Cuánto necesito sacar en el final para pasar?</h3><p>Resta a 3.0 lo que ya llevas acumulado (cada nota por su porcentaje) y divide el resultado entre el porcentaje que falta. La calculadora lo hace por ti.</p><h3>¿Cómo se calcula la nota definitiva?</h3><p>Se multiplica cada nota por su porcentaje y se suman los resultados. Por ejemplo, 3.5 en un corte del 30 % aporta 1,05 a la definitiva.</p><h3>¿Cómo saco mi promedio del semestre?</h3><p>Multiplica la definitiva de cada materia por sus créditos, suma esos resultados y divide entre el total de créditos. Es un promedio ponderado.</p><h3>¿Qué pasa si la nota necesaria es mayor que 5.0?</h3><p>Significa que, con lo acumulado, ya no es posible llegar a la nota mínima aunque saques 5.0 en lo que falta.</p></article></div></main>
+<footer><div class="c">© 2026 Janier Quiñones · Herramientas gratuitas, resultados orientativos.<br>
+<a href="../privacidad/">Privacidad</a><a href="../servicios/">Contacto</a><a href="https://github.com/JanierHub">GitHub</a></div></footer>
+<script>
+const $=id=>document.getElementById(id);const n=v=>parseFloat(String(v).replace(',','.'))||0;const f=x=>x.toFixed(2).replace('.',',');
+function fila(cont,cl,a,b,pa,pb){const d=document.createElement('div');d.className='row '+cl;d.innerHTML=`<div><label>${pa}</label><input type="number" step="0.1" value="${a}"></div><div><label>${pb}</label><input type="number" step="1" value="${b}"></div>`;cont.appendChild(d);d.querySelectorAll('input').forEach(i=>i.addEventListener('input',calc));}
+function calc(){let acum=0,pct=0;document.querySelectorAll('.fn').forEach(r=>{const[i,j]=r.querySelectorAll('input');if(i.value!==''){acum+=n(i.value)*n(j.value)/100;pct+=n(j.value);}});
+const min=n($('min').value),max=n($('max').value)||5,falta=100-pct;let h=`<div class="total">Acumulado<strong>${f(acum)}</strong></div><table><tr><td>Porcentaje evaluado</td><td>${pct}%</td></tr><tr><td>Porcentaje que falta</td><td>${Math.max(0,falta)}%</td></tr>`;
+if(pct>100)h+='</table><div class="aviso">Los porcentajes suman más de 100 %.</div>';else if(falta<=0)h+=`<tr><td>Definitiva</td><td><b>${f(acum)}</b> · ${acum>=min?'Aprobada':'Reprobada'}</td></tr></table>`;
+else{const nec=(min-acum)/(falta/100);h+=`<tr><td>Necesitas en lo que falta</td><td><b>${nec<=0?'Ya aprobaste':f(nec)}</b></td></tr></table>`;if(nec>max)h+=`<div class="aviso">Necesitarías más de ${f(max)}: con lo acumulado ya no alcanzas ${f(min)}.</div>`;}
+$('res').innerHTML=h;let s=0,c=0;document.querySelectorAll('.fm').forEach(r=>{const[i,j]=r.querySelectorAll('input');if(i.value!==''){s+=n(i.value)*n(j.value);c+=n(j.value);}});
+$('resm').innerHTML=c?`<div class="total">Promedio<strong>${f(s/c)}</strong></div><p class="nota">${c} créditos en total.</p>`:'<p class="nota">Agrega tus materias.</p>';}
+[[3.2,30],[2.8,30],['',40]].forEach(x=>fila($('filas'),'fn',x[0],x[1],'Nota','Porcentaje (%)'));[[4.1,3],[3.6,4],['',2]].forEach(x=>fila($('mats'),'fm',x[0],x[1],'Definitiva','Créditos'));
+$('mas').onclick=()=>{fila($('filas'),'fn','',10,'Nota','Porcentaje (%)');};$('masm').onclick=()=>{fila($('mats'),'fm','',3,'Definitiva','Créditos');};$('min').oninput=calc;$('max').oninput=calc;calc();
+</script></body></html>
