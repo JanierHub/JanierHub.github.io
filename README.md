@@ -1,3 +1,5 @@
+![JF Herramientas](https://raw.githubusercontent.com/JanierHub/JanierHub/main/assets/jf-herramientas.svg)
+
 # JF Herramientas
 
 Sitio publicado en https://janierhub.github.io con GitHub Pages.
