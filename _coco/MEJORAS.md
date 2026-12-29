@@ -14,7 +14,7 @@ Esta carpeta no se publica en la web, pero el repositorio es público: aquí no 
 1. En una carpeta de trabajo, copiar `servidor/` como `server/` y `pruebas/` como `test/`, y ahí correr `npm init -y` y `npm i deno @electric-sql/pglite @electric-sql/pglite-socket`.
 2. Desde la raíz del repositorio: `python3 -m http.server 8123`.
 3. `bash test/up.sh` crea la base simulada y el servidor desde cero. Repetirlo antes de cada prueba, porque cada una gasta el código de activación.
-4. `node test/api.mjs` · `python3 test/e2e.py` seguido de `ab` repetido 24 veces · `python3 test/mejoras.py` · `python3 test/musica.py`.
+4. `node test/api.mjs` · `python3 test/e2e.py` seguido de `ab` repetido 24 veces · `python3 test/mejoras.py` · `python3 test/musica.py` · `python3 test/preparar.py`.
 
 No usar la base real.
 
@@ -27,13 +27,21 @@ No usar la base real.
   - La cantidad se puede escribir, para pedidos grandes sin tocar "+" muchas veces.
   - Recibo del pedido como imagen para compartir o descargar.
   - Panel: ventas por mes con cobrado y por cobrar, medio de pago, día por día, por producto y descarga para Excel. Se calcula en el navegador con `panel/pedidos` (tope de 2000 pedidos).
+- 29 dic 2026 (sesión de la tarde, solo tienda y panel, sin tocar el servidor):
+  - Panel, Pedidos → "Por preparar": suma cada producto de los pedidos nuevos y en preparación, y dice a qué pedido va cada parte. Se toca lo que está listo; las marcas quedan solo en ese celular (`coco-listo`).
+  - Comanda para imprimir, por pedido o todos juntos, en hoja normal o rollo de 80 mm. Dice si hay que cobrar en efectivo, si ya está pagado o si falta confirmar Nequi.
+  - El mensaje de WhatsApp sale escrito según el estado y el pago, con el enlace de seguimiento. Botón Mapa con la dirección (y la zona de Ajustes, si está puesta).
+  - Tienda: tarjeta en la portada con el pedido en curso y botón para pagar si falta Nequi. Mientras hay un pedido en curso no sale "Pedir lo mismo" en la portada. Un cancelado se queda hasta que el cliente lo abre. Se consulta cada 90 segundos y al volver a la app.
 
 ## Descubierto
 - Un pedido en efectivo pasa a pagado al marcarlo entregado; uno de Nequi necesita "Sí llegó". Si no se marca, aparece en "Por cobrar".
 - Hay que evitar volver a pintar justo cuando un campo de cantidad pierde el foco: se pierde el toque en el botón siguiente. Por eso `escribe()` espera 250 ms.
 - Desde estas sesiones no se puede abrir janierhub.github.io. Para saber si se publicó: `gh api repos/JanierHub/janierhub.github.io/actions/runs`. Eso confirma la publicación, no cómo se ve en vivo.
+- La política de seguridad de las páginas no deja usar `wait_for_function` de Playwright: usar `espera()` de `preparar.py`.
+- La comanda se probó como PDF, no en una impresora real.
 
 ## Necesita a Janier
+- Llenar en Ajustes el celular de atención, el horario y la zona de entregas si están vacíos (la zona ayuda a que Mapa encuentre la dirección).
 - Cuenta de Google Play Console, si decide publicar en Play Store. La clave de firma nunca va en este repositorio.
 - Decidir si quiere llamadas de voz dentro de la app.
 - Clave de Resend para los avisos por correo.
@@ -43,7 +51,5 @@ No usar la base real.
 1. Cupones y ofertas con fecha.
 2. Gastos y ganancia en Ventas (necesita una tabla nueva en el esquema `coco`).
 3. Franjas de entrega y zonas con distinto costo (servidor).
-4. Lista de preparación en el panel: total de cada producto para los pedidos activos.
-5. Recibo para imprimir desde el panel.
-6. Escenas nuevas de portada (atardecer, noche) y variaciones de la música.
-7. Accesibilidad y velocidad en celulares sencillos.
+4. Escenas nuevas de portada (atardecer, noche) y variaciones de la música.
+5. Accesibilidad y velocidad en celulares sencillos.

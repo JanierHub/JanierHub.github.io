@@ -51,8 +51,21 @@ function repetir(i) {
   if (l.length < i.length) brindis('Algunos productos no están disponibles hoy'); else if (l.some((x) => x.n < i.find((y) => y.id === x.p.id).n)) brindis('Ajustamos cantidades a lo que hay disponible');
 }
 function pintaRepetir() {
-  const m = lee('coco-pedidos', []).find((x) => x.i), l = m ? deNuevo(m.i) : [], c = $('repite'); c.hidden = !l.length || A().abierta === false; if (c.hidden) return;
+  const m = lee('coco-pedidos', []).find((x) => x.i), l = m ? deNuevo(m.i) : [], c = $('repite'); c.hidden = !l.length || A().abierta === false || enCurso().length > 0; if (c.hidden) return;
   c.innerHTML = `<div class="rep"><div class="rep-f">${l.slice(0, 3).map((x) => `<img src="${E(foto(x.p.imagen))}" alt="" width="64" height="64">`).join('')}</div><div class="rep-t"><h2>¿Lo mismo de la última vez?</h2><p>${E(resumen(l))}</p></div><button class="btn sol" data-repite="${E(m.t)}">Pedir lo mismo<span>${pesos(l.reduce((s, x) => s + x.p.precio * x.n, 0))}</span></button></div>`;
+}
+/* ---- pedido en curso: se ve en la portada sin buscarlo ---- */
+const vivos = {}, FIN = ['entregado', 'cancelado'];
+const recientes = () => lee('coco-pedidos', []).filter((x) => !FIN.includes(x.e) && Date.now() - (x.f || 0) < 4 * 864e5).slice(0, 3);
+const enCurso = () => recientes().filter((x) => vivos[x.t]).slice(0, 2);
+// Un pedido cancelado se queda en la portada hasta que el cliente lo abre, para que se entere.
+function anota(t, p, visto) { vivos[t] = p; if (p.estado === 'entregado' || (visto && p.estado === 'cancelado')) { const m = lee('coco-pedidos', []), v = m.find((x) => x.t === t); if (v && v.e !== p.estado) { v.e = p.estado; pon('coco-pedidos', m); } } pintaCurso(); }
+async function mirarCurso() { for (const x of recientes()) try { anota(x.t, await pide('seguir', { token: x.t })); } catch { /* se intenta en la próxima vuelta */ } }
+function pintaCurso() {
+  const l = enCurso(), c = $('curso'), h = l.map(({ t }) => {
+    const p = vivos[t], i = PASOS.findIndex((x) => x[0] === p.estado), debe = i >= 0 && p.metodo === 'nequi' && ['pendiente', 'rechazado'].includes(p.pago);
+    return `<article class="cur"><p class="cur-n">Pedido #${E(p.numero)}</p><h2>${{ nuevo: 'Recibimos tu pedido', preparando: 'Estamos preparando tu pedido', camino: 'Tu pedido va en camino', cancelado: 'Tu pedido fue cancelado' }[p.estado]}</h2>${i < 0 ? '' : `<div class="cur-b" role="img" aria-label="Paso ${i + 1} de 4: ${PASOS[i][1]}">${PASOS.map((x, k) => `<span class="${k <= i ? 'ya' : ''}">${x[1]}</span>`).join('')}</div>`}${debe ? `<p class="cur-d">${p.pago === 'rechazado' ? 'No encontramos tu pago' : 'Falta tu pago por Nequi'}: <b>${pesos(p.total)}</b></p>` : ''}<button class="btn ${debe ? 'sol' : 'borde'}" data-pedido="${E(t)}">${debe ? 'Pagar ahora' : 'Ver pedido'}</button></article>`;
+  }).join(''); c.hidden = !h; if (c.dataset.h !== h) { c.dataset.h = h; c.innerHTML = h; } pintaRepetir();
 }
 function guardaPedido(n, t, i, f) { const m = lee('coco-pedidos', []), v = m.find((x) => x.t === t); if (v) { if (v.i) return; v.i = i; v.f = f; } else m.unshift({ n, t, i, f }); pon('coco-pedidos', m.slice(0, 20)); $('bMis').hidden = false; pintaRepetir(); }
 function general() {
@@ -65,7 +78,7 @@ async function cargar(primera) {
   try { T = await pide('tienda'); } catch (e) { if (primera) { $('rejilla').innerHTML = `<div class="vacio"><p>${E(e.message)}</p><button class="btn sol" id="otra">Reintentar</button></div>`; $('otra').onclick = () => cargar(true); } return; }
   if (A().mantenimiento) { if (!location.hash.startsWith('#pedido=')) { $('pagina').hidden = true; $('barra').hidden = true; $('flot').hidden = true; if (!$('cierre')) document.body.insertAdjacentHTML('afterbegin', `<div class="cierre" id="cierre"><img src="img/coco_entero.webp" alt=""><h1>Ya volvemos</h1><p>${E(A().mensaje_mantenimiento)}</p></div>`); } general(); return; }
   if ($('cierre')) { $('cierre').remove(); $('pagina').hidden = false; $('barra').hidden = false; }
-  if (document.activeElement?.classList.contains('num')) return;
+  mirarCurso(); if (document.activeElement?.classList.contains('num')) return;
   for (const id in carro) { const p = P(id); if (!p || p.agotado) delete carro[id]; else if (carro[id] > p.maximo) carro[id] = p.maximo; } pon('coco-carro', carro); general(); pintar();
 }
 
@@ -101,7 +114,7 @@ const PASOS = [['nuevo', 'Recibido'], ['preparando', 'Preparando'], ['camino', '
 let elPedido;
 async function verPedido(t, fresco = true) {
   let p; try { p = await pide('seguir', { token: t }); } catch (e) { if (fresco) abrir(`<p>${E(e.message)}</p>`, 'Tu pedido'); return; }
-  if (lee('coco-pedidos', []).some((x) => x.t === t)) guardaPedido(p.numero, t, p.items.map((x) => ({ id: x.id, n: x.cantidad })), Date.parse(p.creado)); elPedido = p;
+  if (lee('coco-pedidos', []).some((x) => x.t === t)) guardaPedido(p.numero, t, p.items.map((x) => ({ id: x.id, n: x.cantidad })), Date.parse(p.creado)); elPedido = p; anota(t, p, true);
   const i = PASOS.findIndex((x) => x[0] === p.estado), a = A(), firma = JSON.stringify([p.estado, p.pago]); if (!fresco && H.dataset.f === firma) return; H.dataset.f = firma;
   const paga = p.metodo === 'nequi' && ['pendiente', 'rechazado'].includes(p.pago) && p.estado !== 'cancelado';
   abrir(`<p><span class="pildora p-${E(p.pago)}">${p.metodo === 'efectivo' && p.pago === 'pendiente' ? 'Pagas al recibir' : PAGO[p.pago]}</span></p>
