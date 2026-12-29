@@ -14,7 +14,7 @@ Esta carpeta no se publica en la web, pero el repositorio es público: aquí no 
 1. En una carpeta de trabajo, copiar `servidor/` como `server/` y `pruebas/` como `test/`, y ahí correr `npm init -y` y `npm i deno @electric-sql/pglite @electric-sql/pglite-socket`.
 2. Desde la raíz del repositorio: `python3 -m http.server 8123`.
 3. `bash test/up.sh` crea la base simulada y el servidor desde cero. Repetirlo antes de cada prueba, porque cada una gasta el código de activación.
-4. `node test/api.mjs` · `python3 test/e2e.py` seguido de `ab` repetido 24 veces · `python3 test/mejoras.py` · `python3 test/musica.py` · `python3 test/preparar.py`.
+4. `node test/api.mjs` · `python3 test/e2e.py` seguido de `ab` repetido 24 veces · `python3 test/mejoras.py` · `python3 test/musica.py` · `python3 test/preparar.py` · `python3 test/mostrador.py`.
 
 No usar la base real.
 
@@ -36,8 +36,12 @@ No usar la base real.
   - Instalar: Android muestra capturas como una tienda de apps, se ofrece también dentro del pedido, y al terminar se explica cómo dejar el ícono en la pantalla de inicio. Desde Facebook, Instagram o TikTok explica cómo abrirla en el navegador. Prueba: `pruebas/instalar.py`.
 
   - Armar paquete (Inventario): elige cantidades, pone un precio y se publica en la categoría Paquetes, con foto hecha de los productos y lo que cuesta por separado. Es un producto más: no descuenta existencias de los sueltos (eso necesita el servidor). Prueba: `pruebas/paquete.py`.
+- 29 dic 2026 (sesión de la noche, solo panel, sin tocar el servidor):
+  - Modo mostrador (Inicio): pantalla completa que no se apaga, alarma fuerte cada 6 segundos hasta aceptar o callar cada pedido, y vuelve solo si llega uno mientras se mira Pedidos. Avisa si no hay internet, si el sonido está apagado o si el celular no deja mantener la pantalla encendida. Dura hasta tocar Salir o cerrar la pestaña (`sessionStorage`).
+  - Cartel con código QR (Inicio, Tu tienda): imagen tamaño carta con el nombre de la tienda para compartir, descargar o imprimir. `coco-panel/qr.svg` apunta a `https://janierhub.github.io/coco/`; si cambia el enlace, hay que hacerlo de nuevo. Prueba de los dos: `pruebas/mostrador.py`.
 
 ## Descubierto
+- El modo mostrador solo suena con el panel abierto y a la vista. Con el celular bloqueado o en otra app dependen de las notificaciones. El sonido usa el volumen multimedia; en iPhone, el interruptor de silencio lo puede callar. Está probado en Chromium simulado, no en un celular real.
 - 29 dic 2026: se publicó `coco/app.js` con un error de sintaxis y la tienda no cargó durante minuto y medio. Causa: publicar en el mismo comando que las pruebas, sin frenar si fallan. Regla: `set -e`, y `git push` solo después de ver las pruebas en verde.
 - "Mis pedidos" vive en el navegador de cada celular (`coco-pedidos`) y el servidor solo entrega un pedido a quien tenga su código secreto. En iPhone, la app instalada no comparte esa lista con Safari. Si el cliente cambia de celular o borra datos, pierde la lista, no el pedido.
 - Una página no puede obligar a que el ícono quede en la pantalla de inicio. Chrome suele ponerlo ahí y en la lista de apps, pero la última palabra es del celular y del cliente. En iPhone siempre lo agrega el cliente a mano.
@@ -50,6 +54,7 @@ No usar la base real.
 - La comanda se probó como PDF, no en una impresora real.
 
 ## Necesita a Janier
+- Probar el modo mostrador en el celular de su papá y decir si suena bastante fuerte.
 - Llenar en Ajustes el celular de atención, el horario y la zona de entregas si están vacíos (la zona ayuda a que Mapa encuentre la dirección).
 - Cuenta de Google Play Console, si decide publicar en Play Store. La clave de firma nunca va en este repositorio.
 - Decidir si quiere llamadas de voz dentro de la app.
@@ -57,7 +62,7 @@ No usar la base real.
 - Fotos reales de los productos.
 
 ## Ideas, en orden
-0. Janier contó que su papá también atiende en persona y no mira el celular: repetir el aviso si un pedido sigue "Nuevo" unos minutos después (necesita cambiar el servidor y el visto bueno de Janier).
+0. Con el panel abierto ya lo resuelve el modo mostrador. Falta con el celular bloqueado: repetir la notificación si un pedido sigue "Nuevo" unos minutos después (necesita cambiar el servidor y el visto bueno de Janier).
 1. Cupones y ofertas con fecha.
 2. Gastos y ganancia en Ventas (necesita una tabla nueva en el esquema `coco`).
 3. Franjas de entrega y zonas con distinto costo (servidor).

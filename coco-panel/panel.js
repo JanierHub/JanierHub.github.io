@@ -15,35 +15,86 @@ const EST = { nuevo: 'Nuevo', preparando: 'Preparando', camino: 'En camino', ent
 let vista = 'inicio', R = {}, peds = [], prods = [], avs = [], fE = 'activos', busca = '', ultima = null;
 
 function entrar(m = '') {
-  const c = /^#activar=([0-9a-f]{40,128})$/.exec(location.hash); clearInterval(reloj);
+  const c = /^#activar=([0-9a-f]{40,128})$/.exec(location.hash); clearInterval(reloj); apagaMos();
   $('app').innerHTML = c ? `<div class="entrar"><form id="fActivar" data-c="${c[1]}"><p class="lg">Crea tu contraseña</p><p>Usa al menos 10 caracteres y una que no uses en otra parte.</p><label>Tu correo<input name="correo" type="email" autocomplete="username" required></label><label>Contraseña<input name="clave" type="password" autocomplete="new-password" required minlength="10"></label><label>Repítela<input name="otra" type="password" autocomplete="new-password" required></label><p class="err" role="alert"></p><button class="b s todo">Guardar y entrar</button></form></div>`
     : `<div class="entrar"><form id="fEntrar"><p class="lg">Panel</p><label>Correo<input name="correo" type="email" autocomplete="username" required></label><label>Contraseña<input name="clave" type="password" autocomplete="current-password" required></label><p class="err" role="alert">${E(m)}</p><button class="b s todo">Entrar</button></form></div>`;
 }
 let reloj;
-async function iniciar() { if (!tok || location.hash.startsWith('#activar=')) return entrar(); marco(); try { await ir('inicio'); } catch (e) { if (tok) $('v').innerHTML = `<div class="c"><p>${E(e.message)}</p><button class="b s" data-ir="inicio">Reintentar</button></div>`; } clearInterval(reloj); reloj = setInterval(vigilar, 12000); }
+async function iniciar() { if (!tok || location.hash.startsWith('#activar=')) return entrar(); marco(); try { await ir(mos.on ? 'mostrador' : 'inicio'); } catch (e) { if (tok) $('v').innerHTML = `<div class="c"><p>${E(e.message)}</p><button class="b s" data-ir="inicio">Reintentar</button></div>`; } clearInterval(reloj); reloj = setInterval(vigilar, 12000); if (mos.on) prendeMos(); }
 function marco() {
-  $('app').innerHTML = `<div class="marco"><header class="cima"><span class="lg" id="nom">Panel</span><div><a class="ic" href="../coco/" target="_blank" rel="noopener" aria-label="Ver la tienda">${svg('tienda')}</a><button class="ic" id="bCamp" aria-label="Notificaciones">${svg('campana')}<b class="n" id="nC" hidden></b></button></div></header>
+  $('app').innerHTML = `<div class="marco"><header class="cima"><span class="lg" id="nom">Panel</span><div><button class="b s" id="bMos" data-ir="mostrador" ${mos.on ? '' : 'hidden'}>Mostrador</button><a class="ic" href="../coco/" target="_blank" rel="noopener" aria-label="Ver la tienda">${svg('tienda')}</a><button class="ic" id="bCamp" aria-label="Notificaciones">${svg('campana')}<b class="n" id="nC" hidden></b></button></div></header>
   <nav aria-label="Secciones">${[['inicio', 'Inicio'], ['pedidos', 'Pedidos'], ['inventario', 'Inventario'], ['avisos', 'Avisos'], ['ajustes', 'Ajustes']].map(([k, t]) => `<button data-ir="${k}">${svg(k)}${t}${k === 'pedidos' ? '<b class="n" id="nP" hidden></b>' : ''}</button>`).join('')}</nav><main id="v"></main></div>`;
 }
 function globos() { for (const [i, n] of [['nC', R.sin_leer], ['nP', R.nuevos]]) { const e = $(i); if (e) { e.hidden = !n; e.textContent = n; } } if ($('nom')) $('nom').textContent = R.ajustes?.nombre || 'Panel'; document.title = (R.nuevos ? `(${R.nuevos}) ` : '') + 'Panel de la tienda'; }
 async function resumen() { R = await pan('resumen'); globos(); }
 async function vigilar() {
-  if (document.hidden || !tok) return; const a = R.ultima; try { await resumen(); } catch { return; }
-  if (a !== undefined && R.ultima > a) { pitar(); brindis('Tienes una notificación nueva'); if (vista === 'inicio') inicio(); if (vista === 'pedidos' && !$('hoja').open && document.activeElement?.id !== 'busca') { await traerPeds(); pintarPeds(); } if (vista === 'preparar' && !$('hoja').open) { await traerPrep(); preparar(); } }
+  if (document.hidden || !tok) return; const a = R.ultima; try { await resumen(); if (mos.on) await vigilaMos(); } catch { return; }
+  if (a !== undefined && R.ultima > a && vista !== 'mostrador') { pitar(); brindis('Tienes una notificación nueva'); if (vista === 'inicio') inicio(); if (vista === 'pedidos' && !$('hoja').open && document.activeElement?.id !== 'busca') { await traerPeds(); pintarPeds(); } if (vista === 'preparar' && !$('hoja').open) { await traerPrep(); preparar(); } }
 }
 function pitar() { try { const c = new AudioContext(); [660, 880, 1100].forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * .14; o.frequency.value = f; g.gain.setValueAtTime(.18, t); g.gain.exponentialRampToValueAtTime(.001, t + .3); o.connect(g).connect(c.destination); o.start(t); o.stop(t + .32); }); navigator.vibrate?.([200, 100, 200]); } catch { /* */ } }
-async function ir(k) { vista = k; document.querySelectorAll('nav button').forEach((b) => b.dataset.ir === ({ ventas: 'inicio', preparar: 'pedidos' }[k] ?? k) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')); scrollTo(0, 0); const f = { inicio: async () => { await resumen(); inicio(); }, pedidos: async () => { await traerPeds(); pedidos(); }, inventario: async () => { prods = await pan('productos'); inventario(); }, avisos: async () => { avs = await pan('avisos'); avisos(); }, ajustes: async () => { await resumen(); ajustes(); }, preparar: async () => { await traerPrep(); preparar(); }, ventas: async () => { todos = await pan('pedidos', { estado: '', buscar: '', todos: true }); mes = ''; ventas(); } }[k]; await f(); }
+async function ir(k) { vista = k; document.querySelectorAll('nav button').forEach((b) => b.dataset.ir === ({ ventas: 'inicio', preparar: 'pedidos', mostrador: 'inicio' }[k] ?? k) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')); scrollTo(0, 0); const f = { inicio: async () => { await resumen(); inicio(); }, pedidos: async () => { await traerPeds(); pedidos(); }, inventario: async () => { prods = await pan('productos'); inventario(); }, avisos: async () => { avs = await pan('avisos'); avisos(); }, ajustes: async () => { await resumen(); ajustes(); }, preparar: async () => { await traerPrep(); preparar(); }, mostrador: async () => { await resumen(); await traerMos(); mostrador(); }, ventas: async () => { todos = await pan('pedidos', { estado: '', buscar: '', todos: true }); mes = ''; ventas(); } }[k]; await f(); }
 const sw = (n, t, v, s = '') => `<label class="sw"><span>${t}${s ? `<small>${s}</small>` : ''}</span><input type="checkbox" role="switch" name="${n}" ${v ? 'checked' : ''}></label>`;
 
 function inicio() {
   const v = R.ventas, a = R.ajustes, mx = Math.max(1, ...R.dias.map((d) => d.total)), ios = /iphone|ipad/i.test(navigator.userAgent), app = matchMedia('(display-mode:standalone)').matches || navigator.standalone;
   const puede = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window, falta = !(puede && Notification.permission === 'granted' && pushListo);
   $('v').innerHTML = `${falta ? `<div class="c"><h2>Que este celular suene con cada pedido</h2><p>Todavía no está activado aquí. Llega aunque el panel esté cerrado. Actívalo en cada celular que atienda pedidos.</p>${puede ? '<button class="b s" id="bPush">Activar notificaciones</button>' : `<p class="nota">${ios && !app ? 'En iPhone: toca Compartir, luego "Agregar a inicio", y abre el panel desde ese ícono.' : 'Este navegador no las permite. Ábrelo en Chrome.'}</p>`}</div>` : ''}
+  <section class="c mosc"><div><h2>Modo mostrador</h2><p>Para cuando atiendes en persona. Deja el celular a la vista: la pantalla no se apaga y suena hasta que respondas cada pedido.</p></div><button class="b s" id="bMosSi">${mos.on ? 'Volver al mostrador' : 'Empezar'}</button></section>
   <div class="par"><section class="c hoy"><h2>Hoy</h2><p class="g">${pesos(v.hoy)}</p><p>${v.pedidos_hoy} ${v.pedidos_hoy === 1 ? 'pedido' : 'pedidos'}</p><dl><div><dt>7 días</dt><dd>${pesos(v.semana)}</dd></div><div><dt>Este mes</dt><dd>${pesos(v.mes)}</dd></div><div><dt>Por verificar</dt><dd>${R.por_verificar}</dd></div></dl><button class="b s" data-ir="ventas">Ver ventas por mes</button></section>
-  <section class="c"><h2>Tu tienda</h2><div id="rapido">${sw('abierta', 'Recibiendo pedidos', a.abierta !== false, 'Si lo apagas, pueden mirar pero no pedir')}${sw('mantenimiento', 'Modo mantenimiento', a.mantenimiento, 'Oculta la tienda y muestra tu mensaje')}</div></section></div>
+  <section class="c"><h2>Tu tienda</h2><div id="rapido">${sw('abierta', 'Recibiendo pedidos', a.abierta !== false, 'Si lo apagas, pueden mirar pero no pedir')}${sw('mantenimiento', 'Modo mantenimiento', a.mantenimiento, 'Oculta la tienda y muestra tu mensaje')}</div><button class="b" id="bCartel">Cartel con código QR</button></section></div>
   <div class="par"><section class="c"><h2>Ventas de la semana</h2><div class="barras" role="img" aria-label="${E(R.dias.map((d) => d.dia + ': ' + pesos(d.total)).join(', '))}">${R.dias.map((d, i) => `<div class="${i === 6 ? 'hoyb' : ''}" title="${pesos(d.total)}"><span style="height:${d.total / mx * 100}%"></span>${new Date(d.dia + 'T12:00').toLocaleDateString('es-CO', { weekday: 'short' })}</div>`).join('')}</div></section>
   <section class="c"><h2>Lo más pedido este mes</h2><div>${R.top.map((t) => `<div class="fila"><span>${E(t.nombre)}</span><b>${t.cantidad}</b></div>`).join('') || '<p class="nota">Aparecerá con tus primeros pedidos.</p>'}</div>${R.bajos.length ? `<h2>Se está acabando</h2><div>${R.bajos.map((t) => `<div class="fila"><span>${E(t.nombre)}</span><b class="bajo">${t.existencias}</b></div>`).join('')}</div>` : ''}</section></div>`;
 }
+/* ---- modo mostrador: pantalla encendida y alarma que se repite hasta responder cada pedido ---- */
+const mos = { on: false, peds: [], visto: new Set(), ctx: null, luz: null, ok: 0, reloj: 0, h: '' }; try { mos.on = sessionStorage.getItem('coco-mostrador') === '1'; } catch { /* */ }
+const faltan = () => mos.peds.filter((p) => !mos.visto.has(p.id));
+async function pantalla() { if (!mos.on || document.hidden || (mos.luz && !mos.luz.released)) return; try { const l = await navigator.wakeLock.request('screen'); if (mos.on) mos.luz = l; else l.release(); } catch { mos.luz = null; } }
+function alarma() {
+  const c = mos.ctx; if (c?.state !== 'running') return;
+  [0, .22, .44, .9, 1.12, 1.34].forEach((d, i) => { const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + d; o.type = 'square'; o.frequency.value = i % 3 === 2 ? 1319 : 988; g.gain.setValueAtTime(.35, t); g.gain.setValueAtTime(.35, t + .13); g.gain.exponentialRampToValueAtTime(.001, t + .2); o.connect(g).connect(c.destination); o.start(t); o.stop(t + .21); }); try { navigator.vibrate?.([400, 150, 400, 150, 600]); } catch { /* */ }
+}
+function prendeMos() {
+  mos.on = true; try { sessionStorage.setItem('coco-mostrador', '1'); } catch { /* */ } try { mos.ctx ??= new AudioContext(); mos.ctx.resume(); } catch { /* sin audio */ }
+  mos.ok = Date.now(); pantalla(); if ($('bMos')) $('bMos').hidden = false; clearInterval(mos.reloj); let n = 0; mos.reloj = setInterval(() => { if (++n % 6 === 0 && faltan().length) alarma(); estadoMos(); }, 1000);
+}
+function apagaMos() { if (!mos.on) return; mos.on = false; clearInterval(mos.reloj); try { sessionStorage.removeItem('coco-mostrador'); navigator.vibrate?.(0); } catch { /* */ } mos.luz?.release().catch(() => {}); mos.luz = null; mos.peds = []; mos.ctx?.close().catch(() => {}); mos.ctx = null; if ($('bMos')) $('bMos').hidden = true; }
+async function traerMos() { const l = R.nuevos ? (await pan('pedidos', { estado: 'nuevo', buscar: '' })).reverse() : []; mos.peds = l; mos.ok = Date.now(); }
+async function vigilaMos() {
+  const antes = new Set(mos.peds.map((p) => p.id)); await traerMos(); if (!mos.on) return; const llega = mos.peds.some((p) => !antes.has(p.id) && !mos.visto.has(p.id)); if (llega) alarma();
+  // Si está en otra parte del panel, vuelve al mostrador solo cuando no se pierde nada de lo que está haciendo
+  if (vista !== 'mostrador' && faltan().length && ['inicio', 'pedidos', 'preparar'].includes(vista) && !H.open && !document.activeElement?.matches('input,textarea,select')) { vista = 'mostrador'; scrollTo(0, 0); }
+  if (vista === 'mostrador') mostrador();
+}
+const hace = (d) => { const m = Math.floor((Date.now() - new Date(d)) / 6e4); return m < 1 ? 'Acaba de llegar' : m < 60 ? `Hace ${m} ${m === 1 ? 'minuto' : 'minutos'}` : `Desde ${fecha(d)}`; };
+function estadoMos() {
+  const e = $('mosE'); if (!e) return; document.querySelectorAll('[data-hace]').forEach((x) => { const t = hace(x.dataset.hace); if (x.textContent !== t) x.textContent = t; });
+  const t = Date.now() - mos.ok > 40000 ? 'Sin conexión. Ahora no se ven los pedidos nuevos: revisa el internet.' : mos.ctx?.state !== 'running' ? 'El sonido está apagado. Toca la pantalla para activarlo.' : !mos.luz || mos.luz.released ? 'Este celular puede apagar la pantalla solo. Ponlo a cargar o cambia el tiempo de pantalla en sus ajustes.' : '';
+  if (e.textContent !== t) e.textContent = t; e.hidden = !t;
+}
+function mostrador() {
+  const n = mos.peds.length, f = faltan().length, h = `<section class="mos ${f ? 'llama' : ''}" aria-label="Modo mostrador"><div class="mos-h"><span class="lg">${n ? `${n} ${n === 1 ? 'pedido nuevo' : 'pedidos nuevos'}` : 'Mostrador'}</span><button class="b" id="bMosNo">Salir</button></div><p class="ojo" id="mosE" role="status" hidden></p>${n ? `<div class="mos-l">${mos.peds.map((p) => `<article class="c"><div class="h"><p class="mos-n">#${p.numero}</p>${pildPago(p)}</div><p class="nota" data-hace="${E(p.creado)}">${hace(p.creado)}</p><ul>${p.items.map((x) => `<li><b>${x.cantidad}</b><span>${E(x.nombre)}<small>por ${E(x.unidad)}</small></span></li>`).join('')}</ul>${p.notas ? `<p class="ojo">Nota: ${E(p.notas)}</p>` : ''}<p><b>${E(p.nombre)}</b><br>${E(p.direccion)}${p.barrio ? ', ' + E(p.barrio) : ''}</p><p class="mos-t">${pesos(p.total)}</p><button class="b v" data-est="preparando" data-id="${p.id}">Aceptar y preparar</button><div class="mos-b"><a class="b" href="tel:+57${E(p.celular)}">Llamar</a>${mos.visto.has(p.id) ? '<span class="nota">Sin sonido</span>' : `<button class="b" data-calla="${p.id}">Callar</button>`}</div></article>`).join('')}</div>`
+    : `<div class="mos-v"><img src="../coco/img/coco_entero.webp" alt="" width="600" height="600"><h1>Esperando pedidos</h1><p>Cuando llegue uno, este celular suena y lo muestra aquí.</p><p class="mos-hoy">Hoy: <b>${R.ventas.pedidos_hoy} ${R.ventas.pedidos_hoy === 1 ? 'pedido' : 'pedidos'}</b>, ${pesos(R.ventas.hoy)}</p></div>`}
+  <div class="mos-p">${R.por_verificar ? `<button class="b" data-ir="pedidos">Pagos por verificar: ${R.por_verificar}</button>` : ''}<button class="b" data-ir="preparar">Por preparar</button><button class="b" id="bMosSon">Probar sonido</button></div></section>`;
+  if (!$('mosE') || mos.h !== h) { mos.h = h; $('v').innerHTML = h; } estadoMos();
+}
+/* ---- cartel para el puesto: el código lleva siempre a la tienda publicada ---- */
+let cartelB = null;
+const trae = (u) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = u; });
+async function cartel() {
+  abrir('Cartel con código QR', '<p id="carE">Preparando el cartel…</p>'); cartelB = null;
+  try {
+    const [f, q] = await Promise.all([trae('../coco/img/portada-m.webp'), trae('qr.svg'), document.fonts.load('400 60px Titulo'), document.fonts.load('700 40px Texto')]);
+    const W = 1632, HH = 2112, c = document.createElement('canvas'), g = c.getContext('2d'), nom = R.ajustes?.nombre || 'Coco'; c.width = W; c.height = HH; g.fillStyle = '#fff'; g.fillRect(0, 0, W, HH); g.drawImage(f, 0, -44, W, W * f.height / f.width);
+    const tx = (t, x, y, px, fam, k, max, al = 'left') => { do { g.font = `${fam === 'Texto' ? 650 : 400} ${px}px ${fam},sans-serif`; } while (g.measureText(t).width > max && (px -= 4) > 40); g.fillStyle = k; g.textAlign = al; g.fillText(t, x, y); };
+    g.shadowColor = '#0b4f5c73'; g.shadowBlur = 26; g.shadowOffsetY = 6; tx(nom, W / 2, 232, 230, 'Titulo', '#fff', W - 200, 'center'); g.shadowColor = 'transparent';
+    g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, 1590); g.bezierCurveTo(300, 1490, 560, 1510, 850, 1560); g.bezierCurveTo(1120, 1606, 1380, 1560, W, 1500); g.lineTo(W, HH); g.lineTo(0, HH); g.fill();
+    g.drawImage(q, 70, 1580, 500, 500); tx('Haz tu pedido', 620, 1752, 128, 'Titulo', '#0b4f5c', 930); tx('desde el celular', 620, 1890, 128, 'Titulo', '#0b4f5c', 930); tx('Apunta la cámara al código', 624, 1972, 50, 'Texto', '#0c2f36', 930); tx('janierhub.github.io/coco', 624, 2036, 50, 'Texto', '#0e7f86', 930);
+    const b = await new Promise((ok, no) => c.toBlob((x) => x ? ok(x) : no(new Error()), 'image/jpeg', .92)); cartelB = new File([b], 'cartel-qr.jpg', { type: 'image/jpeg' }); if (!$('carE')) return;
+    abrir('Cartel con código QR', `<p>Pégalo en el puesto o mándalo por WhatsApp. Al leer el código se abre tu tienda.</p><img class="cartel" src="${URL.createObjectURL(cartelB)}" alt="Cartel con el nombre de la tienda y el código QR"><button class="b s todo" id="bCarC">${navigator.canShare?.({ files: [cartelB] }) && matchMedia('(pointer:coarse)').matches ? 'Compartir o guardar' : 'Descargar'}</button><button class="b todo" id="bCarI">Imprimir</button><button class="b todo" data-copia="https://janierhub.github.io/coco/">Copiar enlace de la tienda</button>`);
+  } catch { if ($('carE')) $('carE').textContent = 'No pudimos crear el cartel. Revisa tu internet e intenta de nuevo.'; }
+}
+async function pasaCartel() { if (navigator.canShare?.({ files: [cartelB] }) && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ files: [cartelB] }); } catch (e) { if (e.name !== 'AbortError') throw new Error('No se pudo compartir. Intenta de nuevo.'); } } else { const a = document.createElement('a'); a.href = URL.createObjectURL(cartelB); a.download = cartelB.name; a.click(); } }
+async function imprimeCartel() { $('impreso').innerHTML = `<img class="cartel" src="${URL.createObjectURL(cartelB)}" alt="">`; await $('impreso').firstChild.decode(); print(); }
 /* ---- ventas por mes: se calculan aquí con los pedidos que ya entrega el servidor (máximo 2000) ---- */
 let todos = [], mes = '';
 const dia = (d) => new Date(d).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }), nomMes = (m, o = { month: 'long', year: 'numeric' }) => new Date(m + '-15T12:00').toLocaleDateString('es-CO', o);
@@ -168,7 +219,7 @@ document.addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b || b.type === 'submit' && b.form) return; const d = b.dataset;
   try {
     if (d.ir) await ir(d.ir); else if ('x' in d) H.close(); else if (d.mes) { mes = d.mes; ventas(); document.querySelector(`[data-mes="${mes}"]`)?.scrollIntoView({ inline: 'center', block: 'nearest' }); } else if (b.id === 'bCsvV') csvVentas(); else if ('fe' in d) { fE = d.fe; await traerPeds(); pedidos(); }
-    else if (d.est) { b.disabled = true; await pan('estado', { id: d.id, estado: d.est }); brindis('Pedido: ' + EST[d.est].toLowerCase()); if (vista === 'preparar') { await Promise.all([traerPrep(), resumen()]); preparar(); } else { await Promise.all([traerPeds(), resumen()]); pintarPeds(); } }
+    else if (d.est) { b.disabled = true; await pan('estado', { id: d.id, estado: d.est }); brindis('Pedido: ' + EST[d.est].toLowerCase()); if (vista === 'mostrador') { await resumen(); await traerMos(); mostrador(); } else if (vista === 'preparar') { await Promise.all([traerPrep(), resumen()]); preparar(); } else { await Promise.all([traerPeds(), resumen()]); pintarPeds(); } }
     else if (d.junto) marcar(prep.flatMap((p) => p.items.filter((x) => x.id === d.junto).map((x) => llave(p, x))), `[data-junto="${d.junto}"]`); else if (d.lin) marcar([d.lin], `[data-lin="${d.lin}"]`);
     else if (d.imp) imprimir(comanda((vista === 'preparar' ? prep : peds).find((p) => p.id === d.imp))); else if (b.id === 'bImpTodo') imprimir(hojaTodo());
     else if (d.pago) { b.disabled = true; await pan('pago', { id: d.id, pago: d.pago }); if (H.open) H.close(); brindis(PAGO[d.pago]); await traerPeds(); pintarPeds(); }
@@ -184,6 +235,8 @@ document.addEventListener('click', async (e) => {
     else if (d.not) { pan('leer', { id: d.not }).then(resumen).catch(() => {}); H.close(); if (d.num) { fE = ''; busca = d.num; await ir('pedidos'); } else if (d.tipo === 'inventario') await ir('inventario'); }
     else if (b.id === 'bCamp') await campana(); else if (b.id === 'bLeer') { await pan('leer'); await resumen(); H.close(); } else if (b.id === 'bPush') { b.disabled = true; await activarPush(); } else if (b.id === 'bCsv') await csv();
     else if (b.id === 'bProbar') { const r = await pan('probar_aviso'); brindis(r.push || r.correo ? `Enviada${r.push ? ' al celular' : ''}${r.correo ? ' y al correo' : ''}` : 'Primero activa las notificaciones en Inicio'); }
+    else if (b.id === 'bMosSi') { const ya = mos.on; prendeMos(); await ir('mostrador'); if (!ya) { alarma(); brindis('Así va a sonar. Sube el volumen del celular.'); } } else if (b.id === 'bMosNo') { apagaMos(); await ir('inicio'); } else if (b.id === 'bMosSon') { await mos.ctx?.resume(); alarma(); } else if (d.calla) { mos.visto.add(d.calla); mostrador(); }
+    else if (b.id === 'bCartel') await cartel(); else if (b.id === 'bCarC') await pasaCartel(); else if (b.id === 'bCarI') await imprimeCartel();
     else if (b.id === 'bPaq') formPaq(); else if (b.id === 'bSubir') abrir('Cambiar todos los precios', '<form id="fSubir"><label>Porcentaje<input name="p" inputmode="decimal" placeholder="10 para subir, -10 para bajar" required></label><p class="nota">Se redondea a $100. Afecta a todos los productos.</p><p class="err" role="alert"></p><button class="b v todo">Aplicar</button></form>');
     else if (b.id === 'bSalir') { await pan('salir').catch(() => {}); guardaTok(null); entrar(); }
   } catch (x) { b.disabled = false; brindis(x.message); }
@@ -209,5 +262,6 @@ document.addEventListener('change', async (e) => { const t = e.target; try {
   if (t.id === 'selEst') { await pan('estado', { id: t.dataset.id, estado: t.value }); H.close(); brindis('Estado actualizado'); await traerPeds(); pintarPeds(); }
 } catch (x) { if (t.type === 'checkbox') t.checked = !t.checked; brindis(x.message); } });
 let tb; document.addEventListener('input', (e) => { const fp = e.target.closest?.('#fPaq'); if (fp) cuentaPaq(fp, e.target); if (e.target.id === 'busca') { busca = e.target.value; clearTimeout(tb); tb = setTimeout(async () => { await traerPeds(); pintarPeds(); }, 350); } });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) vigilar(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { pantalla(); vigilar(); } });
+document.addEventListener('pointerup', () => { if (mos.on && mos.ctx?.state !== 'running') mos.ctx?.resume(); });
 if (tok) await verPush(); await iniciar();
