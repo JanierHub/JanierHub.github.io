@@ -1,0 +1,3 @@
+self.addEventListener('install', () => self.skipWaiting()); self.addEventListener('activate', (e) => e.waitUntil(clients.claim())); self.addEventListener('fetch', () => {});
+self.addEventListener('push', (e) => { let d = {}; try { d = e.data.json(); } catch { /* */ } e.waitUntil(self.registration.showNotification(d.titulo || 'Tu tienda', { body: d.detalle || '', icon: '../coco/img/icono-192.png', vibrate: [200, 100, 200] })); });
+self.addEventListener('notificationclick', (e) => { e.notification.close(); e.waitUntil(clients.matchAll({ type: 'window' }).then((l) => { const v = l.find((x) => x.url.includes('/coco-panel/')); return v ? v.focus() : clients.openWindow('./'); })); });
