@@ -32,8 +32,12 @@ No usar la base real.
   - Comanda para imprimir, por pedido o todos juntos, en hoja normal o rollo de 80 mm. Dice si hay que cobrar en efectivo, si ya está pagado o si falta confirmar Nequi.
   - El mensaje de WhatsApp sale escrito según el estado y el pago, con el enlace de seguimiento. Botón Mapa con la dirección (y la zona de Ajustes, si está puesta).
   - Tienda: tarjeta en la portada con el pedido en curso y botón para pagar si falta Nequi. Mientras hay un pedido en curso no sale "Pedir lo mismo" en la portada. Un cancelado se queda hasta que el cliente lo abre. Se consulta cada 90 segundos y al volver a la app.
+  - Mapa por celular y avisos más insistentes (ver Descubierto).
+  - Instalar: Android muestra capturas como una tienda de apps, se ofrece también dentro del pedido, y al terminar se explica cómo dejar el ícono en la pantalla de inicio. Desde Facebook, Instagram o TikTok explica cómo abrirla en el navegador. Prueba: `pruebas/instalar.py`.
 
 ## Descubierto
+- "Mis pedidos" vive en el navegador de cada celular (`coco-pedidos`) y el servidor solo entrega un pedido a quien tenga su código secreto. En iPhone, la app instalada no comparte esa lista con Safari. Si el cliente cambia de celular o borra datos, pierde la lista, no el pedido.
+- Una página no puede obligar a que el ícono quede en la pantalla de inicio. Chrome suele ponerlo ahí y en la lista de apps, pero la última palabra es del celular y del cliente. En iPhone siempre lo agrega el cliente a mano.
 - Un pedido en efectivo pasa a pagado al marcarlo entregado; uno de Nequi necesita "Sí llegó". Si no se marca, aparece en "Por cobrar".
 - Hay que evitar volver a pintar justo cuando un campo de cantidad pierde el foco: se pierde el toque en el botón siguiente. Por eso `escribe()` espera 250 ms.
 - Desde estas sesiones no se puede abrir janierhub.github.io. Para saber si se publicó: `gh api repos/JanierHub/janierhub.github.io/actions/runs`. Eso confirma la publicación, no cómo se ve en vivo.
