@@ -31,6 +31,7 @@ No usar la base real.
 ## Descubierto
 - Un pedido en efectivo pasa a pagado al marcarlo entregado; uno de Nequi necesita "Sí llegó". Si no se marca, aparece en "Por cobrar".
 - Hay que evitar volver a pintar justo cuando un campo de cantidad pierde el foco: se pierde el toque en el botón siguiente. Por eso `escribe()` espera 250 ms.
+- Desde estas sesiones no se puede abrir janierhub.github.io. Para saber si se publicó: `gh api repos/JanierHub/janierhub.github.io/actions/runs`. Eso confirma la publicación, no cómo se ve en vivo.
 
 ## Necesita a Janier
 - Cuenta de Google Play Console, si decide publicar en Play Store. La clave de firma nunca va en este repositorio.
