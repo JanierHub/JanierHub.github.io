@@ -1,8 +1,8 @@
 import sys
 from playwright.sync_api import sync_playwright
-B='http://localhost:8123'; O='/home/claude/coco/test/'
+B='http://localhost:8123'; import os; O=os.path.join(os.path.dirname(os.path.abspath(__file__)),'')
 with sync_playwright() as p:
-    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']); errs=[]
+    b=p.chromium.launch(args=['--no-sandbox']); errs=[]
     def pg(w,h,m=True):
         c=b.new_context(viewport={'width':w,'height':h},is_mobile=m,has_touch=m,device_scale_factor=1,locale='es-CO',timezone_id='America/Bogota'); q=c.new_page(); q.on('pageerror',lambda e:errs.append(str(e))); q.on('console',lambda m:errs.append(m.text) if m.type=='error' else None); return q
     a=pg(390,844); a.goto(B+'/coco-panel/#activar='+sys.argv[1]); a.fill('[name=correo]','admin@ejemplo.com'); a.fill('[name=clave]','prueba-local-1234'); a.fill('[name=otra]','prueba-local-1234'); a.click('text=Guardar y entrar'); a.wait_for_selector('.hoy')

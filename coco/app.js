@@ -17,10 +17,11 @@ const domicilio = (s) => A().gratis_desde > 0 && s >= A().gratis_desde ? 0 : (A(
 function brindis(m) { const b = $('brindis'); b.textContent = m; b.classList.add('si'); clearTimeout(b.t); b.t = setTimeout(() => b.classList.remove('si'), 2600); }
 
 /* ---- pantalla ---- */
-const cant = (p) => { const n = carro[p.id] || 0; return p.agotado ? '<button class="mas" disabled>Agotado</button>' : !n ? `<button class="mas" data-mas="${E(p.id)}" ${A().abierta === false ? 'disabled' : ''} aria-label="Agregar ${E(p.nombre)}">Agregar</button>` : `<div class="cant"><button data-menos="${E(p.id)}" aria-label="Quitar uno de ${E(p.nombre)}">−</button><output>${n}</output><button data-mas="${E(p.id)}" aria-label="Agregar otro ${E(p.nombre)}" ${n >= p.maximo ? 'disabled' : ''}>+</button></div>`; };
+const cant = (p) => { const n = carro[p.id] || 0; return p.agotado ? '<button class="mas" disabled>Agotado</button>' : !n ? `<button class="mas" data-mas="${E(p.id)}" ${A().abierta === false ? 'disabled' : ''} aria-label="Agregar ${E(p.nombre)}">Agregar</button>` : `<div class="cant"><button data-menos="${E(p.id)}" aria-label="Quitar uno de ${E(p.nombre)}">−</button><input class="num" inputmode="numeric" maxlength="3" autocomplete="off" enterkeyhint="done" data-num="${E(p.id)}" value="${n}" aria-label="Cantidad de ${E(p.nombre)}"><button data-mas="${E(p.id)}" aria-label="Agregar otro ${E(p.nombre)}" ${n >= p.maximo ? 'disabled' : ''}>+</button></div>`; };
 const precio = (p) => `<div class="precio">${p.precio_antes > p.precio ? `<s>${pesos(p.precio_antes)}</s>` : ''}${pesos(p.precio)} <small>/ ${E(p.unidad)}</small></div>`;
 const sello = (p) => p.agotado ? '<span class="sello">Agotado</span>' : p.quedan ? `<span class="sello">Quedan ${p.quedan}</span>` : p.precio_antes > p.precio ? '<span class="sello">En oferta</span>' : '';
 function pintar() {
+  pintaRepetir();
   const cats = [...new Set(T.productos.map((p) => p.categoria))]; if (filtro && !cats.includes(filtro)) filtro = '';
   $('filtros').innerHTML = cats.length > 1 ? ['', ...cats].map((c) => `<button data-filtro="${E(c)}" aria-pressed="${c === filtro}">${E(c || 'Todo')}</button>`).join('') : '';
   const l = T.productos.filter((p) => !filtro || p.categoria === filtro);
@@ -31,7 +32,29 @@ function total() {
   const l = lineas(), n = l.reduce((s, x) => s + x.n, 0); $('nCarro').hidden = !n; $('nCarro').textContent = n; $('flot').hidden = !n; $('fN').textContent = `Ver carrito (${n})`; $('fT').textContent = pesos(subtotal());
 }
 function refrescar(id) { const c = document.querySelector(`[data-p="${CSS.escape(id)}"] .acc`), p = P(id); const enfoque = document.activeElement?.dataset; if (c && p) { c.innerHTML = cant(p); if (enfoque && (enfoque.mas === id || enfoque.menos === id)) c.querySelector('[data-mas]')?.focus({ preventScroll: true }); } total(); }
-function mover(id, d) { const p = P(id); if (!p) return; const n = Math.max(0, Math.min(p.maximo, (carro[id] || 0) + d)); if (n) carro[id] = n; else delete carro[id]; pon('coco-carro', carro); refrescar(id); if (d > 0) sonar(n); }
+function fija(id, n) { const p = P(id); n = Math.max(0, Math.min(p.maximo, n)); if (n) carro[id] = n; else delete carro[id]; pon('coco-carro', carro); return n; }
+function mover(id, d) { if (!P(id)) return; const n = fija(id, (carro[id] || 0) + d); refrescar(id); if (d > 0) sonar(n); }
+/* Escribir la cantidad: mientras se escribe solo cambian los totales; al salir se acomoda el número. */
+function escribe(x, fin) {
+  const id = x.dataset.num, p = P(id); if (!p) return; x.value = x.value.replace(/\D/g, ''); const v = fin && !x.value ? carro[id] || 0 : +x.value;
+  if (v || fin) { const n = fija(id, v); if (v > p.maximo) { x.value = n; brindis(`De ${p.nombre} puedes pedir hasta ${n}`); } const m = x.parentNode.querySelector('[data-mas]'); if (m) m.disabled = n >= p.maximo; }
+  if (!fin) { total(); pintaCuenta(); return; }
+  // Se espera un momento para no quitar de debajo del dedo el botón que se está tocando
+  setTimeout(() => { refrescar(id); if (!H.open) return; const det = document.querySelector('[data-det]'); if (det) det.innerHTML = cant(P(det.dataset.det)); else if ($('cCuenta')) { if (!carro[id]) verCarro(); else pintaCuenta(); } }, 250);
+}
+/* ---- pedir lo mismo ---- */
+const resumen = (l) => l.map((x) => `${x.n} × ${x.p.nombre}`).join(', ');
+const deNuevo = (i) => (Array.isArray(i) ? i : []).map((x) => ({ p: P(x.id), n: x.n })).filter((x) => x.p && !x.p.agotado && x.n > 0).map((x) => ({ p: x.p, n: Math.min(x.n, x.p.maximo) }));
+function repetir(i) {
+  const l = deNuevo(i); if (!l.length) return brindis('Esos productos no están disponibles hoy'); for (const x of l) carro[x.p.id] = x.n; pon('coco-carro', carro); pintar();
+  if (location.hash.startsWith('#pedido=')) history.replaceState(null, '', location.pathname); clearInterval(reloj); verCarro();
+  if (l.length < i.length) brindis('Algunos productos no están disponibles hoy'); else if (l.some((x) => x.n < i.find((y) => y.id === x.p.id).n)) brindis('Ajustamos cantidades a lo que hay disponible');
+}
+function pintaRepetir() {
+  const m = lee('coco-pedidos', []).find((x) => x.i), l = m ? deNuevo(m.i) : [], c = $('repite'); c.hidden = !l.length || A().abierta === false; if (c.hidden) return;
+  c.innerHTML = `<div class="rep"><div class="rep-f">${l.slice(0, 3).map((x) => `<img src="${E(foto(x.p.imagen))}" alt="" width="64" height="64">`).join('')}</div><div class="rep-t"><h2>¿Lo mismo de la última vez?</h2><p>${E(resumen(l))}</p></div><button class="btn sol" data-repite="${E(m.t)}">Pedir lo mismo<span>${pesos(l.reduce((s, x) => s + x.p.precio * x.n, 0))}</span></button></div>`;
+}
+function guardaPedido(n, t, i, f) { const m = lee('coco-pedidos', []), v = m.find((x) => x.t === t); if (v) { if (v.i) return; v.i = i; v.f = f; } else m.unshift({ n, t, i, f }); pon('coco-pedidos', m.slice(0, 20)); $('bMis').hidden = false; pintaRepetir(); }
 function general() {
   const a = A(); document.title = `${a.nombre}: haz tu pedido`; for (const i of ['marca', 'pieN']) $(i).textContent = a.nombre; $('frase').textContent = a.frase || '';
   $('pasoPago').textContent = a.acepta_nequi && a.acepta_efectivo ? 'Por Nequi o en efectivo al recibir.' : a.acepta_nequi ? 'Por Nequi, al hacer el pedido.' : 'En efectivo, al recibir.';
@@ -42,6 +65,7 @@ async function cargar(primera) {
   try { T = await pide('tienda'); } catch (e) { if (primera) { $('rejilla').innerHTML = `<div class="vacio"><p>${E(e.message)}</p><button class="btn sol" id="otra">Reintentar</button></div>`; $('otra').onclick = () => cargar(true); } return; }
   if (A().mantenimiento) { if (!location.hash.startsWith('#pedido=')) { $('pagina').hidden = true; $('barra').hidden = true; $('flot').hidden = true; if (!$('cierre')) document.body.insertAdjacentHTML('afterbegin', `<div class="cierre" id="cierre"><img src="img/coco_entero.webp" alt=""><h1>Ya volvemos</h1><p>${E(A().mensaje_mantenimiento)}</p></div>`); } general(); return; }
   if ($('cierre')) { $('cierre').remove(); $('pagina').hidden = false; $('barra').hidden = false; }
+  if (document.activeElement?.classList.contains('num')) return;
   for (const id in carro) { const p = P(id); if (!p || p.agotado) delete carro[id]; else if (carro[id] > p.maximo) carro[id] = p.maximo; } pon('coco-carro', carro); general(); pintar();
 }
 
@@ -54,9 +78,9 @@ function verProducto(id) { const p = P(id); if (!p) return; abrir(`<div class="d
 const cuenta = () => { const s = subtotal(), d = domicilio(s); return `<div class="cuenta"><div><span>Productos</span><span>${pesos(s)}</span></div>${A().domicilio ? `<div><span>Domicilio</span><span>${d ? pesos(d) : 'Gratis'}</span></div>` : ''}${A().gratis_desde > s && A().domicilio ? `<p class="nota">Te faltan ${pesos(A().gratis_desde - s)} para el domicilio gratis.</p>` : ''}<div class="t"><span>Total</span><span>${pesos(s + d)}</span></div></div>`; };
 function verCarro() {
   const l = lineas(); if (!l.length) return abrir('<div class="vacio"><p>Todavía no has agregado nada.</p><button class="btn sol" data-cerrar>Ver productos</button></div>', 'Tu carrito');
-  const falta = (A().minimo || 0) - subtotal();
-  abrir(l.map(({ p }) => `<div class="lin"><img src="${E(foto(p.imagen))}" alt=""><div><b>${E(p.nombre)}</b><span class="nota">${pesos(p.precio)} / ${E(p.unidad)}</span></div>${cant(p)}</div>`).join('') + cuenta() + (falta > 0 ? `<p class="err">El pedido mínimo es de ${pesos(A().minimo)}. Te faltan ${pesos(falta)}.</p>` : '') + `<button class="btn verde todo" id="aDatos" ${falta > 0 || A().abierta === false ? 'disabled' : ''}>Continuar</button>`, 'Tu carrito');
+  abrir(l.map(({ p }) => `<div class="lin"><img src="${E(foto(p.imagen))}" alt=""><div><b>${E(p.nombre)}</b><span class="nota">${pesos(p.precio)} / ${E(p.unidad)}</span></div>${cant(p)}</div>`).join('') + '<div id="cCuenta"></div><button class="btn verde todo" id="aDatos">Continuar</button>', 'Tu carrito'); pintaCuenta();
 }
+function pintaCuenta() { const c = $('cCuenta'); if (!c) return; const falta = (A().minimo || 0) - subtotal(); c.innerHTML = cuenta() + (falta > 0 ? `<p class="err">El pedido mínimo es de ${pesos(A().minimo)}. Te faltan ${pesos(falta)}.</p>` : ''); $('aDatos').disabled = falta > 0 || A().abierta === false; }
 function verDatos() {
   const c = (n, t, x = '') => `<label>${t}<input name="${n}" value="${E(datos[n])}" ${x}></label>`, a = A();
   const pg = [a.acepta_nequi && ['nequi', 'Nequi', 'Pagas ahora y nos envías el comprobante'], a.acepta_efectivo && ['efectivo', 'Efectivo', 'Pagas al recibir']].filter(Boolean);
@@ -70,12 +94,14 @@ async function enviar(f) {
   const d = Object.fromEntries(new FormData(f)), err = $('eDatos'), falla = (m, n) => { err.textContent = m; f.elements[n]?.focus(); }; err.textContent = '';
   if (d.nombre.trim().length < 2) return falla('Escribe tu nombre.', 'nombre'); if (!/^(57)?3\d{9}$/.test(d.celular.replace(/\D/g, ''))) return falla('Escribe un celular de 10 dígitos que empiece por 3.', 'celular'); if (d.direccion.trim().length < 5) return falla('Escribe la dirección completa.', 'direccion'); if (!d.acepta) return falla('Marca la casilla para poder entregar tu pedido.', 'acepta');
   const b = $('enviar'); b.disabled = true; b.textContent = 'Enviando…'; datos = { nombre: d.nombre, celular: d.celular, direccion: d.direccion, barrio: d.barrio, indicaciones: d.indicaciones }; pon('coco-datos', datos);
-  try { const r = await pide('pedir', { ...d, acepta: true, items: lineas().map((x) => ({ id: x.p.id, cantidad: x.n })) }); carro = {}; pon('coco-carro', carro); const m = lee('coco-pedidos', []); m.unshift({ n: r.numero, t: r.token }); pon('coco-pedidos', m.slice(0, 20)); $('bMis').hidden = false; pintar(); acorde(); location.hash = 'pedido=' + r.token; }
+  try { const l = lineas(), r = await pide('pedir', { ...d, acepta: true, items: l.map((x) => ({ id: x.p.id, cantidad: x.n })) }); carro = {}; pon('coco-carro', carro); guardaPedido(r.numero, r.token, l.map((x) => ({ id: x.p.id, n: x.n })), Date.now()); pintar(); acorde(); location.hash = 'pedido=' + r.token; }
   catch (e) { err.textContent = e.message; b.disabled = false; b.textContent = 'Hacer pedido'; cargar(); }
 }
 const PASOS = [['nuevo', 'Recibido'], ['preparando', 'Preparando'], ['camino', 'En camino'], ['entregado', 'Entregado']], PAGO = { pendiente: 'Pago pendiente', por_verificar: 'Verificando tu pago', pagado: 'Pagado', rechazado: 'No encontramos tu pago' };
+let elPedido;
 async function verPedido(t, fresco = true) {
   let p; try { p = await pide('seguir', { token: t }); } catch (e) { if (fresco) abrir(`<p>${E(e.message)}</p>`, 'Tu pedido'); return; }
+  if (lee('coco-pedidos', []).some((x) => x.t === t)) guardaPedido(p.numero, t, p.items.map((x) => ({ id: x.id, n: x.cantidad })), Date.parse(p.creado)); elPedido = p;
   const i = PASOS.findIndex((x) => x[0] === p.estado), a = A(), firma = JSON.stringify([p.estado, p.pago]); if (!fresco && H.dataset.f === firma) return; H.dataset.f = firma;
   const paga = p.metodo === 'nequi' && ['pendiente', 'rechazado'].includes(p.pago) && p.estado !== 'cancelado';
   abrir(`<p><span class="pildora p-${E(p.pago)}">${p.metodo === 'efectivo' && p.pago === 'pendiente' ? 'Pagas al recibir' : PAGO[p.pago]}</span></p>
@@ -83,7 +109,7 @@ async function verPedido(t, fresco = true) {
   <form id="fPago" data-t="${E(t)}"><label>Referencia del pago<input name="referencia" autocomplete="off" maxlength="40"></label><label>Captura del comprobante <i>(opcional)</i><input type="file" name="captura" accept="image/*"></label><p class="err" id="ePago" role="alert"></p><button class="btn verde todo" id="bPago">Ya pagué</button></form>` : ''}
   ${p.estado === 'cancelado' ? '<p class="err">Este pedido fue cancelado.</p>' : `<ol class="linea">${PASOS.map((x, k) => `<li class="${k <= i ? 'ya' : ''}" ${k === i ? 'aria-current="step"' : ''}>${x[1]}</li>`).join('')}</ol>`}
   <div class="cuenta">${p.items.map((x) => `<div><span>${x.cantidad} × ${E(x.nombre)}</span><span>${pesos(x.cantidad * x.precio)}</span></div>`).join('')}${p.domicilio ? `<div><span>Domicilio</span><span>${pesos(p.domicilio)}</span></div>` : ''}<div class="t"><span>Total</span><span>${pesos(p.total)}</span></div></div>
-  ${a.whatsapp ? `<a class="btn borde todo" href="tel:+57${E(a.whatsapp)}">Llamar a la tienda</a><a class="btn borde todo" rel="noopener" href="https://wa.me/57${E(a.whatsapp)}?text=${encodeURIComponent('Hola, escribo por mi pedido #' + p.numero)}">Escribir por WhatsApp</a>` : ''}<p class="nota">Esta pantalla se actualiza sola. Para volver, toca el recibo de arriba.</p>`, `Pedido #${p.numero}`);
+  ${a.whatsapp ? `<a class="btn borde todo" href="tel:+57${E(a.whatsapp)}">Llamar a la tienda</a><a class="btn borde todo" rel="noopener" href="https://wa.me/57${E(a.whatsapp)}?text=${encodeURIComponent('Hola, escribo por mi pedido #' + p.numero)}">Escribir por WhatsApp</a>` : ''}<div class="dosb"><button class="btn borde" id="bRecibo">Compartir recibo</button>${A().abierta === false || A().mantenimiento || !deNuevo(p.items.map((x) => ({ id: x.id, n: x.cantidad }))).length ? '' : '<button class="btn borde" id="bRepite">Pedir lo mismo</button>'}</div><p class="nota">Esta pantalla se actualiza sola. Para volver, toca el recibo de arriba.</p>`, `Pedido #${p.numero}`);
   clearInterval(reloj); if (!['entregado', 'cancelado'].includes(p.estado)) reloj = setInterval(() => { const f = $('fPago'); if (document.hidden || (f && (f.referencia.value || f.captura.files.length))) return; verPedido(t, false); }, 15000);
 }
 async function reducir(f) { const b = await createImageBitmap(f), k = Math.min(1, 1300 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = b.width * k; c.height = b.height * k; c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .8); }
@@ -91,7 +117,33 @@ async function pagar(f) {
   const b = $('bPago'); $('ePago').textContent = ''; if (f.referencia.value.trim().length < 4 && !f.captura.files.length) { $('ePago').textContent = 'Pon la referencia o adjunta la captura.'; return; } b.disabled = true; b.textContent = 'Enviando…';
   try { let img = null; if (f.captura.files[0]) try { img = await reducir(f.captura.files[0]); } catch { throw new Error('No pudimos leer esa imagen. Prueba con una captura.'); } await pide('pagar', { token: f.dataset.t, referencia: f.referencia.value, comprobante: img }); acorde(); await verPedido(f.dataset.t); } catch (e) { $('ePago').textContent = e.message; b.disabled = false; b.textContent = 'Ya pagué'; }
 }
-const verMis = () => abrir(lee('coco-pedidos', []).map((m) => `<button class="btn borde todo" data-pedido="${E(m.t)}">Pedido #${E(m.n)}</button>`).join(''), 'Mis pedidos');
+const dia = (f) => new Date(f).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Bogota' });
+const verMis = () => abrir(`<div class="mis">${lee('coco-pedidos', []).map((m) => { const l = m.i ? deNuevo(m.i) : []; return `<article><h3>Pedido #${E(m.n)}</h3>${m.f ? `<p class="nota">${E(dia(m.f))}</p>` : ''}${l.length ? `<p>${E(resumen(l))}</p>` : ''}<div class="dosb"><button class="btn borde" data-pedido="${E(m.t)}">Ver pedido</button>${l.length && A().abierta !== false ? `<button class="btn sol" data-repite="${E(m.t)}">Pedir lo mismo</button>` : ''}</div></article>`; }).join('')}</div>`, 'Mis pedidos');
+/* ---- recibo: una imagen para guardar o mandar por WhatsApp ---- */
+async function recibo(p) {
+  await Promise.all(['400 40px Titulo', '400 30px Texto', '800 30px Texto'].map((f) => document.fonts.load(f))).catch(() => {});
+  const W = 1080, M = 80, c = document.createElement('canvas'), g = c.getContext('2d'), tx = (t, x, y, f, k, al = 'left') => { g.font = f; g.fillStyle = k; g.textAlign = al; g.fillText(t, x, y); };
+  const parte = (t, w) => { const r = ['']; for (const x of t.split(' ')) { const y = r.at(-1) ? r.at(-1) + ' ' + x : x; if (g.measureText(y).width > w && r.at(-1)) r.push(x); else r[r.length - 1] = y; } return r; };
+  g.font = '400 38px Texto,sans-serif'; const filas = p.items.map((x) => ({ l: parte(`${x.cantidad} × ${x.nombre}`, 640), v: pesos(x.cantidad * x.precio), s: `${pesos(x.precio)} / ${x.unidad}` }));
+  const alto = filas.reduce((s, f) => s + f.l.length * 48 + 66, 0); c.width = W; c.height = 420 + alto + (p.domicilio ? 64 : 0) + 330;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, c.height); g.fillStyle = '#0b4f5c'; g.fillRect(0, 0, W, 250); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, 252); g.bezierCurveTo(180, 170, 380, 190, 560, 226); g.bezierCurveTo(740, 262, 920, 210, W, 200); g.lineTo(W, 252); g.fill();
+  const T1 = 'Titulo,sans-serif', T2 = 'Texto,sans-serif'; tx(A().nombre || 'Coco', M, 130, '400 84px ' + T1, '#ffc42e');
+  tx('Pedido #' + p.numero, M, 326, '400 58px ' + T1, '#0b4f5c'); tx(dia(p.creado), M, 376, '400 32px ' + T2, '#48666b');
+  let y = 450; for (const f of filas) { tx(f.v, W - M, y, '700 38px ' + T2, '#0c2f36', 'right'); for (const l of f.l) { tx(l, M, y, '600 38px ' + T2, '#0c2f36'); y += 48; } tx(f.s, M, y - 4, '400 29px ' + T2, '#48666b'); y += 66; }
+  g.fillStyle = '#cfe5e2'; g.fillRect(M, y - 36, W - 2 * M, 3); y += 34;
+  if (p.domicilio) { tx('Domicilio', M, y, '400 36px ' + T2, '#0c2f36'); tx(pesos(p.domicilio), W - M, y, '400 36px ' + T2, '#0c2f36', 'right'); y += 64; }
+  y += 20; tx('Total', M, y, '800 54px ' + T2, '#0c2f36'); tx(pesos(p.total), W - M, y, '800 54px ' + T2, '#0c2f36', 'right'); y += 70;
+  tx(p.estado === 'cancelado' ? 'Pedido cancelado' : `${p.metodo === 'nequi' ? 'Nequi' : 'Efectivo'}: ${p.pago === 'pagado' ? 'pagado' : p.pago === 'por_verificar' ? 'pago en verificación' : p.metodo === 'efectivo' ? 'se paga al recibir' : 'pago pendiente'}`, M, y, '700 36px ' + T2, p.pago === 'pagado' && p.estado !== 'cancelado' ? '#0b7a4b' : '#48666b');
+  tx('Resumen del pedido. No es factura electrónica.', M, y + 80, '400 28px ' + T2, '#48666b'); return new Promise((ok, no) => c.toBlob((b) => b ? ok(b) : no(new Error('sin imagen')), 'image/png'));
+}
+async function comparte(b) {
+  const p = elPedido; b.disabled = true;
+  try {
+    const f = new File([await recibo(p)], `recibo-${p.numero}.png`, { type: 'image/png' });
+    if (navigator.canShare?.({ files: [f] }) && matchMedia('(pointer:coarse)').matches) await navigator.share({ files: [f], title: `Pedido #${p.numero}` });
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); brindis('Recibo descargado'); }
+  } catch (e) { if (e.name !== 'AbortError') brindis('No pudimos crear el recibo. Intenta de nuevo.'); } b.disabled = false;
+}
 const privacidad = () => abrir(`<p>Guardamos tu nombre, celular, dirección y, si pagas por Nequi, tu comprobante. Solo los usamos para preparar, entregar y cobrar tu pedido, y solo los ve quien administra la tienda.</p><p>No los vendemos ni los usamos para publicidad. Para consultarlos, corregirlos o borrarlos, escríbenos al ${E(A().whatsapp || A().nequi || 'número de la tienda')}.</p><button class="btn sol todo" data-cerrar>Entendido</button>`, 'Tus datos');
 const porHash = () => { const m = /^#pedido=([0-9a-f]{32})$/.exec(location.hash); if (m) { delete H.dataset.f; verPedido(m[1]); } };
 
@@ -109,12 +161,16 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) M.pau
 
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button,a'); if (!b) return; const d = b.dataset;
-  if (d.mas || d.menos) { const id = d.mas || d.menos; mover(id, d.mas ? 1 : -1); const x = b.closest('[data-det]'); if (x) x.innerHTML = cant(P(id)); else if (H.contains(b)) verCarro(); }
-  else if ('filtro' in d) { filtro = d.filtro; pintar(); } else if (d.ver) verProducto(d.ver); else if ('cerrar' in d) H.close(); else if (d.pedido) location.hash = 'pedido=' + d.pedido; else if ('priv' in d || b.id === 'bPriv') { if (H.open) window.open('#datos', '_blank', 'noopener'); else privacidad(); }
+  if (d.mas || d.menos) { const id = d.mas || d.menos; mover(id, d.mas ? 1 : -1); const x = b.closest('[data-det]'); if (x) x.innerHTML = cant(P(id)); else if (H.contains(b)) { const c = b.closest('.cant'); if (!carro[id] || !c) verCarro(); else { c.outerHTML = cant(P(id)); pintaCuenta(); (H.querySelector(`[data-${d.mas ? 'mas' : 'menos'}="${CSS.escape(id)}"]:not(:disabled)`) ?? H.querySelector(`[data-menos="${CSS.escape(id)}"]`))?.focus({ preventScroll: true }); } } }
+  else if ('filtro' in d) { filtro = d.filtro; pintar(); } else if (d.ver) verProducto(d.ver); else if ('cerrar' in d) H.close(); else if (d.pedido) location.hash = 'pedido=' + d.pedido; else if (d.repite) repetir(lee('coco-pedidos', []).find((x) => x.t === d.repite)?.i ?? []); else if (b.id === 'bRepite') repetir(elPedido.items.map((x) => ({ id: x.id, n: x.cantidad }))); else if (b.id === 'bRecibo') comparte(b); else if ('priv' in d || b.id === 'bPriv') { if (H.open) window.open('#datos', '_blank', 'noopener'); else privacidad(); }
   else if (d.copia) navigator.clipboard.writeText(d.copia).then(() => { b.textContent = 'Número copiado'; }, () => brindis(d.copia));
-  else if (b.id === 'bCarro' || b.id === 'bFlot' || b.id === 'aCarro') verCarro(); else if (b.id === 'aDatos') verDatos(); else if (b.id === 'bMis') verMis(); else if (b.id === 'bMusica') { const si = !quiere; pon('coco-musica', si); ponMusica(si); } else if (b.id === 'bApp') instalar();
+  else if (b.id === 'bCarro' || b.id === 'bFlot' || b.id === 'aCarro') verCarro(); else if (b.id === 'aDatos') { if (lineas().length) verDatos(); else verCarro(); } else if (b.id === 'bMis') verMis(); else if (b.id === 'bMusica') { const si = !quiere; pon('coco-musica', si); ponMusica(si); } else if (b.id === 'bApp') instalar();
 });
 document.addEventListener('submit', (e) => { e.preventDefault(); if (e.target.id === 'fDatos') enviar(e.target); if (e.target.id === 'fPago') pagar(e.target); });
+document.addEventListener('focusin', (e) => { if (e.target.dataset?.num) e.target.select(); });
+document.addEventListener('input', (e) => { if (e.target.dataset?.num) escribe(e.target); });
+document.addEventListener('change', (e) => { if (e.target.dataset?.num) escribe(e.target, true); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset?.num) e.target.blur(); });
 addEventListener('hashchange', porHash);
 const quieto = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const alMover = () => { $('barra').classList.toggle('fija', scrollY > 60); if (!quieto && scrollY < 1000) $('fondo').style.transform = `translateY(${scrollY * .1}px)`; }; addEventListener('scroll', alMover, { passive: true }); alMover();

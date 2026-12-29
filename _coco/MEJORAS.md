@@ -11,12 +11,26 @@ Esta carpeta no se publica en la web, pero el repositorio es público: aquí no 
 - Si cambian archivos de la tienda, subir la versión de `coco/sw.js`.
 
 ## Probar
-Con `servidor/` y `pruebas/` en una carpeta de trabajo: `npm i deno @electric-sql/pglite @electric-sql/pglite-socket`, ajustar las rutas de `up.sh` y `db.mjs`, servir el repositorio en el puerto 8123 y correr las pruebas. No usar la base real.
+1. En una carpeta de trabajo, copiar `servidor/` como `server/` y `pruebas/` como `test/`, y ahí correr `npm init -y` y `npm i deno @electric-sql/pglite @electric-sql/pglite-socket`.
+2. Desde la raíz del repositorio: `python3 -m http.server 8123`.
+3. `bash test/up.sh` crea la base simulada y el servidor desde cero. Repetirlo antes de cada prueba, porque cada una gasta el código de activación.
+4. `node test/api.mjs` · `python3 test/e2e.py` seguido de `ab` repetido 24 veces · `python3 test/mejoras.py` · `python3 test/musica.py`.
+
+No usar la base real.
 
 ## Hecho
 - 28 dic 2026: primera versión completa. Tienda con portada e imágenes 3D propias, música original, carrito, pago por Nequi con comprobante o efectivo y seguimiento. Panel con pedidos, inventario, precios, avisos, mantenimiento, ajustes, notificaciones y descarga para Excel.
 - 29 dic 2026: Janier aprobó encender el servidor y publicar. La tienda y el panel están en `main`; se trabaja y publica desde ahí. Pidió: cliente sin iniciar sesión, pensada para celular y panel en enlace aparte.
 - 29 dic 2026: la música empieza sola (o con el primer toque si el navegador la bloquea) y se recuerda si el cliente la quita. Botón para instalar la app. Botones de llamar y WhatsApp cuando el panel tiene celular de atención.
+- 29 dic 2026 (sesión de la mañana, solo tienda y panel, sin tocar el servidor):
+  - Pedir lo mismo con un toque: tarjeta en la portada, en Mis pedidos y dentro de cada pedido. Usa los precios de hoy y avisa si algo no está disponible. El detalle queda en el celular del cliente (`coco-pedidos`: `n`, `t`, `i`, `f`).
+  - La cantidad se puede escribir, para pedidos grandes sin tocar "+" muchas veces.
+  - Recibo del pedido como imagen para compartir o descargar.
+  - Panel: ventas por mes con cobrado y por cobrar, medio de pago, día por día, por producto y descarga para Excel. Se calcula en el navegador con `panel/pedidos` (tope de 2000 pedidos).
+
+## Descubierto
+- Un pedido en efectivo pasa a pagado al marcarlo entregado; uno de Nequi necesita "Sí llegó". Si no se marca, aparece en "Por cobrar".
+- Hay que evitar volver a pintar justo cuando un campo de cantidad pierde el foco: se pierde el toque en el botón siguiente. Por eso `escribe()` espera 250 ms.
 
 ## Necesita a Janier
 - Cuenta de Google Play Console, si decide publicar en Play Store. La clave de firma nunca va en este repositorio.
@@ -25,10 +39,10 @@ Con `servidor/` y `pruebas/` en una carpeta de trabajo: `npm i deno @electric-sq
 - Fotos reales de los productos.
 
 ## Ideas, en orden
-1. Pedidos frecuentes de restaurantes: repetir el último pedido con un toque.
-2. Cupones y ofertas con fecha.
-3. Recibo del pedido para imprimir o compartir.
-4. Ventas por producto y por mes en el panel, con gastos y ganancia.
-5. Franjas de entrega y zonas con distinto costo.
+1. Cupones y ofertas con fecha.
+2. Gastos y ganancia en Ventas (necesita una tabla nueva en el esquema `coco`).
+3. Franjas de entrega y zonas con distinto costo (servidor).
+4. Lista de preparación en el panel: total de cada producto para los pedidos activos.
+5. Recibo para imprimir desde el panel.
 6. Escenas nuevas de portada (atardecer, noche) y variaciones de la música.
 7. Accesibilidad y velocidad en celulares sencillos.
