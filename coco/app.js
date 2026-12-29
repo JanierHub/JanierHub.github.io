@@ -35,7 +35,7 @@ function mover(id, d) { const p = P(id); if (!p) return; const n = Math.max(0, M
 function general() {
   const a = A(); document.title = `${a.nombre}: haz tu pedido`; for (const i of ['marca', 'pieN']) $(i).textContent = a.nombre; $('frase').textContent = a.frase || '';
   $('pasoPago').textContent = a.acepta_nequi && a.acepta_efectivo ? 'Por Nequi o en efectivo al recibir.' : a.acepta_nequi ? 'Por Nequi, al hacer el pedido.' : 'En efectivo, al recibir.';
-  $('pieD').innerHTML = [a.horario && E(a.horario), a.zona && 'Entregas en ' + E(a.zona), a.whatsapp && `<a href="https://wa.me/57${E(a.whatsapp)}" style="color:#fff" rel="noopener">WhatsApp ${E(a.whatsapp)}</a>`].filter(Boolean).join('<br>'); $('bMusica').hidden = a.musica === false;
+  $('pieD').innerHTML = [a.horario && E(a.horario), a.zona && 'Entregas en ' + E(a.zona), a.whatsapp && `<span class="contacto"><a class="btn borde" href="tel:+57${E(a.whatsapp)}">Llamar</a><a class="btn borde" href="https://wa.me/57${E(a.whatsapp)}" rel="noopener">WhatsApp</a></span>`].filter(Boolean).join('<br>'); $('bMusica').hidden = a.musica === false; if (a.musica === false && quiere) ponMusica(false);
   $('avisos').innerHTML = (a.abierta === false ? `<div class="aviso a-alerta">Ahora estamos cerrados. ${a.horario ? 'Atendemos: ' + E(a.horario) + '.' : 'Puedes mirar los productos y volver más tarde.'}</div>` : '') + T.avisos.map((v) => `<div class="aviso a-${E(v.tipo)}">${E(v.texto)}</div>`).join('');
 }
 async function cargar(primera) {
@@ -83,7 +83,7 @@ async function verPedido(t, fresco = true) {
   <form id="fPago" data-t="${E(t)}"><label>Referencia del pago<input name="referencia" autocomplete="off" maxlength="40"></label><label>Captura del comprobante <i>(opcional)</i><input type="file" name="captura" accept="image/*"></label><p class="err" id="ePago" role="alert"></p><button class="btn verde todo" id="bPago">Ya pagué</button></form>` : ''}
   ${p.estado === 'cancelado' ? '<p class="err">Este pedido fue cancelado.</p>' : `<ol class="linea">${PASOS.map((x, k) => `<li class="${k <= i ? 'ya' : ''}" ${k === i ? 'aria-current="step"' : ''}>${x[1]}</li>`).join('')}</ol>`}
   <div class="cuenta">${p.items.map((x) => `<div><span>${x.cantidad} × ${E(x.nombre)}</span><span>${pesos(x.cantidad * x.precio)}</span></div>`).join('')}${p.domicilio ? `<div><span>Domicilio</span><span>${pesos(p.domicilio)}</span></div>` : ''}<div class="t"><span>Total</span><span>${pesos(p.total)}</span></div></div>
-  ${a.whatsapp ? `<a class="btn borde todo" rel="noopener" href="https://wa.me/57${E(a.whatsapp)}?text=${encodeURIComponent('Hola, escribo por mi pedido #' + p.numero)}">Escribir por WhatsApp</a>` : ''}<p class="nota">Esta pantalla se actualiza sola. Para volver, toca el recibo de arriba.</p>`, `Pedido #${p.numero}`);
+  ${a.whatsapp ? `<a class="btn borde todo" href="tel:+57${E(a.whatsapp)}">Llamar a la tienda</a><a class="btn borde todo" rel="noopener" href="https://wa.me/57${E(a.whatsapp)}?text=${encodeURIComponent('Hola, escribo por mi pedido #' + p.numero)}">Escribir por WhatsApp</a>` : ''}<p class="nota">Esta pantalla se actualiza sola. Para volver, toca el recibo de arriba.</p>`, `Pedido #${p.numero}`);
   clearInterval(reloj); if (!['entregado', 'cancelado'].includes(p.estado)) reloj = setInterval(() => { const f = $('fPago'); if (document.hidden || (f && (f.referencia.value || f.captura.files.length))) return; verPedido(t, false); }, 15000);
 }
 async function reducir(f) { const b = await createImageBitmap(f), k = Math.min(1, 1300 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = b.width * k; c.height = b.height * k; c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .8); }
@@ -99,7 +99,12 @@ const porHash = () => { const m = /^#pedido=([0-9a-f]{32})$/.exec(location.hash)
 const M = $('musica'); let ctx, quiere = false; M.volume = .45;
 function nota(f, t = 0, v = .12) { try { ctx ??= new AudioContext(); const o = ctx.createOscillator(), g = ctx.createGain(), n = ctx.currentTime + t; o.frequency.value = f; g.gain.setValueAtTime(v, n); g.gain.exponentialRampToValueAtTime(.001, n + .35); o.connect(g).connect(ctx.destination); o.start(n); o.stop(n + .36); } catch { /* sin audio */ } }
 const sonar = (n) => { if (quiere) nota([523, 587, 659, 784, 880][Math.min(n - 1, 4)]); }, acorde = () => { if (quiere) [523, 659, 784, 1047].forEach((f, i) => nota(f, i * .09)); };
-function ponMusica(si) { quiere = si; $('bMusica').setAttribute('aria-pressed', si); $('bMusica').setAttribute('aria-label', si ? 'Quitar música' : 'Activar música'); if (si) M.play().catch(() => { quiere = false; $('bMusica').setAttribute('aria-pressed', false); }); else M.pause(); }
+const botonMusica = (si) => { quiere = si; $('bMusica').setAttribute('aria-pressed', si); $('bMusica').setAttribute('aria-label', si ? 'Quitar música' : 'Activar música'); };
+async function ponMusica(si) { if (!si) { M.pause(); botonMusica(false); return; } try { await M.play(); botonMusica(true); } catch { botonMusica(false); } }
+// La música empieza sola. Si el navegador no la deja sonar todavía, empieza con el primer toque.
+const alToque = (e) => { if (quiere || !e.target.closest?.('#bMusica')) { if (!quiere) ponMusica(true); quitaToque(); } else quitaToque(); };
+const quitaToque = () => { for (const t of ['click', 'keydown']) removeEventListener(t, alToque, true); };
+async function musicaInicial() { if (A().musica === false || A().mantenimiento || lee('coco-musica', true) === false) return; await ponMusica(true); if (!quiere) for (const t of ['click', 'keydown']) addEventListener(t, alToque, true); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) M.pause(); else { if (quiere) M.play().catch(() => {}); cargar(); } });
 
 document.addEventListener('click', (e) => {
@@ -107,13 +112,22 @@ document.addEventListener('click', (e) => {
   if (d.mas || d.menos) { const id = d.mas || d.menos; mover(id, d.mas ? 1 : -1); const x = b.closest('[data-det]'); if (x) x.innerHTML = cant(P(id)); else if (H.contains(b)) verCarro(); }
   else if ('filtro' in d) { filtro = d.filtro; pintar(); } else if (d.ver) verProducto(d.ver); else if ('cerrar' in d) H.close(); else if (d.pedido) location.hash = 'pedido=' + d.pedido; else if ('priv' in d || b.id === 'bPriv') { if (H.open) window.open('#datos', '_blank', 'noopener'); else privacidad(); }
   else if (d.copia) navigator.clipboard.writeText(d.copia).then(() => { b.textContent = 'Número copiado'; }, () => brindis(d.copia));
-  else if (b.id === 'bCarro' || b.id === 'bFlot' || b.id === 'aCarro') verCarro(); else if (b.id === 'aDatos') verDatos(); else if (b.id === 'bMis') verMis(); else if (b.id === 'bMusica') ponMusica(!quiere);
+  else if (b.id === 'bCarro' || b.id === 'bFlot' || b.id === 'aCarro') verCarro(); else if (b.id === 'aDatos') verDatos(); else if (b.id === 'bMis') verMis(); else if (b.id === 'bMusica') { const si = !quiere; pon('coco-musica', si); ponMusica(si); } else if (b.id === 'bApp') instalar();
 });
 document.addEventListener('submit', (e) => { e.preventDefault(); if (e.target.id === 'fDatos') enviar(e.target); if (e.target.id === 'fPago') pagar(e.target); });
 addEventListener('hashchange', porHash);
 const quieto = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const alMover = () => { $('barra').classList.toggle('fija', scrollY > 60); if (!quieto && scrollY < 1000) $('fondo').style.transform = `translateY(${scrollY * .1}px)`; }; addEventListener('scroll', alMover, { passive: true }); alMover();
 $('bMis').hidden = !lee('coco-pedidos', []).length;
-await cargar(true); porHash(); if (location.hash === '#datos') privacidad();
+/* ---- instalar ---- */
+let aviso; const instalada = matchMedia('(display-mode:standalone)').matches || navigator.standalone;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); aviso = e; }); addEventListener('appinstalled', () => { $('app').hidden = true; brindis('Listo, ya la tienes en tu celular'); });
+async function instalar() {
+  if (aviso) { const a = aviso; aviso = null; a.prompt(); await a.userChoice; return; }
+  const ios = /iphone|ipad/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  abrir(`<ol class="guia">${(ios ? ['Abre esta página en Safari.', 'Toca el botón Compartir.', 'Elige "Agregar a inicio" y confirma.'] : ['Abre esta página en Chrome.', 'Toca los tres puntos de arriba.', 'Elige "Agregar a la pantalla principal" o "Instalar app".']).map((x) => `<li>${x}</li>`).join('')}</ol><button class="btn sol todo" data-cerrar>Entendido</button>`, 'Instala la app');
+}
+$('app').hidden = !!instalada;
+await cargar(true); porHash(); musicaInicial(); if (location.hash === '#datos') privacidad();
 setInterval(() => { if (!document.hidden && !H.open) cargar(); }, 90000);
 if ('serviceWorker' in navigator && !LOCAL) navigator.serviceWorker.register('sw.js').catch(() => {});

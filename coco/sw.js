@@ -1,5 +1,5 @@
 // Guarda la tienda para abrir rápido. Siempre intenta primero la versión nueva.
-const C = 'coco-v1';
+const C = 'coco-v2';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith('coco-v') && x !== C).map((x) => caches.delete(x)))).then(() => clients.claim())));
 self.addEventListener('fetch', (e) => {
