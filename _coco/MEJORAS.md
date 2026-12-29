@@ -35,7 +35,10 @@ No usar la base real.
   - Mapa por celular y avisos más insistentes (ver Descubierto).
   - Instalar: Android muestra capturas como una tienda de apps, se ofrece también dentro del pedido, y al terminar se explica cómo dejar el ícono en la pantalla de inicio. Desde Facebook, Instagram o TikTok explica cómo abrirla en el navegador. Prueba: `pruebas/instalar.py`.
 
+  - Armar paquete (Inventario): elige cantidades, pone un precio y se publica en la categoría Paquetes, con foto hecha de los productos y lo que cuesta por separado. Es un producto más: no descuenta existencias de los sueltos (eso necesita el servidor). Prueba: `pruebas/paquete.py`.
+
 ## Descubierto
+- 29 dic 2026: se publicó `coco/app.js` con un error de sintaxis y la tienda no cargó durante minuto y medio. Causa: publicar en el mismo comando que las pruebas, sin frenar si fallan. Regla: `set -e`, y `git push` solo después de ver las pruebas en verde.
 - "Mis pedidos" vive en el navegador de cada celular (`coco-pedidos`) y el servidor solo entrega un pedido a quien tenga su código secreto. En iPhone, la app instalada no comparte esa lista con Safari. Si el cliente cambia de celular o borra datos, pierde la lista, no el pedido.
 - Una página no puede obligar a que el ícono quede en la pantalla de inicio. Chrome suele ponerlo ahí y en la lista de apps, pero la última palabra es del celular y del cliente. En iPhone siempre lo agrega el cliente a mano.
 - Un pedido en efectivo pasa a pagado al marcarlo entregado; uno de Nequi necesita "Sí llegó". Si no se marca, aparece en "Por cobrar".
