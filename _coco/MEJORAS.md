@@ -39,6 +39,7 @@ No usar la base real.
 - Desde estas sesiones no se puede abrir janierhub.github.io. Para saber si se publicó: `gh api repos/JanierHub/janierhub.github.io/actions/runs`. Eso confirma la publicación, no cómo se ve en vivo.
 - La política de seguridad de las páginas no deja usar `wait_for_function` de Playwright: usar `espera()` de `preparar.py`.
 - El enlace web de Google Maps falló en el celular de Janier ("no puede abrir este vínculo"). Ahora: `geo:` en Android, Apple Maps en iPhone y Google Maps en computador. En Más hay "Copiar dirección". Falta que él confirme que ya abre.
+- 29 dic 2026: ningún celular tenía activadas las notificaciones (tabla `coco.push` vacía). Se activan en cada celular desde Inicio del panel. El aviso ahora vibra más largo y no se quita solo (en Android; el iPhone usa su propio sonido). El tono y el volumen los decide el celular.
 - La comanda se probó como PDF, no en una impresora real.
 
 ## Necesita a Janier
@@ -49,6 +50,7 @@ No usar la base real.
 - Fotos reales de los productos.
 
 ## Ideas, en orden
+0. Janier contó que su papá también atiende en persona y no mira el celular: repetir el aviso si un pedido sigue "Nuevo" unos minutos después (necesita cambiar el servidor y el visto bueno de Janier).
 1. Cupones y ofertas con fecha.
 2. Gastos y ganancia en Ventas (necesita una tabla nueva en el esquema `coco`).
 3. Franjas de entrega y zonas con distinto costo (servidor).
