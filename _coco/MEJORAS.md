@@ -38,6 +38,7 @@ No usar la base real.
 - Hay que evitar volver a pintar justo cuando un campo de cantidad pierde el foco: se pierde el toque en el botón siguiente. Por eso `escribe()` espera 250 ms.
 - Desde estas sesiones no se puede abrir janierhub.github.io. Para saber si se publicó: `gh api repos/JanierHub/janierhub.github.io/actions/runs`. Eso confirma la publicación, no cómo se ve en vivo.
 - La política de seguridad de las páginas no deja usar `wait_for_function` de Playwright: usar `espera()` de `preparar.py`.
+- El enlace web de Google Maps falló en el celular de Janier ("no puede abrir este vínculo"). Ahora: `geo:` en Android, Apple Maps en iPhone y Google Maps en computador. En Más hay "Copiar dirección". Falta que él confirme que ya abre.
 - La comanda se probó como PDF, no en una impresora real.
 
 ## Necesita a Janier
