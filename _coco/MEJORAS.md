@@ -60,9 +60,16 @@ No usar la base real.
 - 29 dic 2026: ningún celular tenía activadas las notificaciones (tabla `coco.push` vacía). Se activan en cada celular desde Inicio del panel. El aviso ahora vibra más largo y no se quita solo (en Android; el iPhone usa su propio sonido). El tono y el volumen los decide el celular.
 - La comanda se probó como PDF, no en una impresora real.
 
+## Mudanza al repositorio JanierHub/coco (pedida por Janier el 29 dic 2026)
+La rama `repo-coco` de este repositorio tiene la app lista y probada con la forma nueva: tienda en la raíz, `panel/` y `_proyecto/`. Hasta terminar, la app publicada sigue siendo la de `main`; si se cambia, repetir el cambio en la rama. Pasos, en orden:
+1. Subir la rama `repo-coco` a `main` de JanierHub/coco (hoy está creado, privado y vacío).
+2. Janier lo hace público y enciende Pages (Settings, Pages, rama main, carpeta raíz).
+3. Comprobar que `https://janierhub.github.io/coco/panel/` abre. Solo entonces cambiar `PANEL` en la función `coco`, quitar de aquí `coco/` y `_coco/`, dejar en `coco-panel/` una página que lleve al panel nuevo, y quitar la tienda del README.
+4. Poner `_proyecto/perfil.md` de primero en los proyectos destacados del README de JanierHub/JanierHub.
+
 ## Necesita a Janier
+- Dar acceso a JanierHub/coco y JanierHub/JanierHub desde un chat nuevo y rehacer ahí esta tarea programada.
 - Elegir el nombre del negocio (propuesta: Palma y Panela) y ponerlo en Ajustes.
-- Decidir si la app pasa a un repositorio propio.
 - Llenar y encender el horario; revisar la hora en que empiezan las entregas.
 - Probar el modo mostrador en el celular de su papá y decir si suena bastante fuerte.
 - Llenar en Ajustes el celular de atención, el horario y la zona de entregas si están vacíos (la zona ayuda a que Mapa encuentre la dirección).
