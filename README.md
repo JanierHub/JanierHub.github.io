@@ -10,7 +10,7 @@ Tienda en línea con pedidos desde el celular, pago por Nequi o efectivo, fecha 
 
 ---
 
-![JF Herramientas](https://raw.githubusercontent.com/JanierHub/JanierHub/main/assets/jf-herramientas.svg)
+[![JF Herramientas: calculadora de notas y cuenta de cobro](https://raw.githubusercontent.com/JanierHub/JanierHub/main/assets/tarjeta-jf-herramientas.svg)](https://janierhub.github.io/)
 
 # JF Herramientas
 
