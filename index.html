@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es-CO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: https://dzhefssteruvbhfvcptn.supabase.co http://localhost:8000; connect-src 'self' https://dzhefssteruvbhfvcptn.supabase.co http://localhost:8000; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<title>Coco: pide coco rallado, cocadas y agua de coco</title>
+<meta name="description" content="Pide en línea coco rallado, cocadas, coco melado, agua de coco y cocos enteros. Paga por Nequi o en efectivo.">
+<meta name="theme-color" content="#1fa3cf">
+<meta property="og:title" content="Coco: haz tu pedido"><meta property="og:description" content="Coco rallado, cocadas, coco melado y agua de coco. Paga por Nequi o en efectivo.">
+<meta property="og:image" content="https://janierhub.github.io/coco/img/portada.jpg"><meta property="og:type" content="website"><meta property="og:url" content="https://janierhub.github.io/coco/">
+<link rel="canonical" href="https://janierhub.github.io/coco/">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/icono-192.png"><link rel="apple-touch-icon" href="img/icono-192.png">
+<link rel="preload" href="fuentes/titulo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<a class="salto" href="#productos">Ir a los productos</a>
+<header class="barra" id="barra">
+  <a class="marca" href="#inicio" id="marca">Coco</a>
+  <div class="barra-b">
+    <button class="ico" id="bMusica" aria-pressed="false" aria-label="Activar música"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/><path class="no" d="M3 3l18 18"/></svg></button>
+    <button class="ico" id="bMis" aria-label="Mis pedidos" hidden><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></button>
+    <button class="ico" id="bCarro" aria-label="Ver carrito"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg><b id="nCarro" hidden></b></button>
+  </div>
+</header>
+<main id="pagina">
+  <section class="portada" id="inicio">
+    <picture id="fondo"><source media="(min-width:760px)" srcset="img/portada.webp"><img src="img/portada-m.webp" alt="Playa con palmas y cocos sobre la arena" width="1080" height="1350" fetchpriority="high"></picture>
+    <div class="portada-t"><h1 id="titular">Pide coco sin salir de casa</h1><p id="frase"></p><a class="btn sol" href="#productos">Ver productos</a></div>
+    <svg class="ola" viewBox="0 0 1440 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 50C180 5 330 5 520 45s380 45 560 5 280-35 360-10v50H0z"/></svg>
+  </section>
+  <div id="avisos" class="avisos" aria-live="polite"></div>
+  <section class="curso" id="curso" aria-label="Tu pedido en curso" hidden></section>
+  <section class="repite" id="repite" hidden></section>
+  <section class="productos" id="productos">
+    <div class="cab"><h2>¿Qué se te antoja?</h2><div class="filtros" id="filtros" role="group" aria-label="Filtrar por tipo"></div></div>
+    <div class="rejilla" id="rejilla"><div class="hueso ancho"></div><div class="hueso"></div><div class="hueso"></div></div>
+  </section>
+  <section class="app" id="app" hidden><img src="img/icono-192.png" alt="" width="96" height="96" loading="lazy"><div><h2>Tenla en tu pantalla de inicio</h2><p>Un toque en el coco y haces tu pedido.</p></div><button class="btn sol" id="bApp">Instalar app</button></section>
+  <section class="pasos"><div class="pasos-in"><h2>Así de fácil</h2><ol><li><h3>Llena el carrito</h3><p>Elige productos y cantidades.</p></li><li><h3>Di a dónde va</h3><p>Nombre, celular y dirección. Sin crear cuenta.</p></li><li><h3>Paga como quieras</h3><p id="pasoPago">Por Nequi o en efectivo al recibir.</p></li><li><h3>Síguelo</h3><p>Mira en qué va tu pedido desde tu celular.</p></li></ol></div></section>
+  <footer class="pie"><p class="pie-n" id="pieN">Coco</p><p id="pieD"></p><p><button class="enlace" id="bPriv">Cómo usamos tus datos</button></p></footer>
+</main>
+<div class="flot" id="flot" hidden><button class="btn verde" id="bFlot"><span id="fN"></span><span id="fT"></span></button></div>
+<dialog id="hoja" aria-labelledby="hojaT"><div class="hoja-c" id="hojaC"></div></dialog>
+<div class="brindis" id="brindis" role="status" aria-live="polite"></div>
+<audio id="musica" src="audio/musica.mp3" loop preload="none"></audio>
+<noscript>Activa JavaScript para hacer tu pedido.</noscript>
+<script src="app.js" type="module"></script>
+</body>
+</html>

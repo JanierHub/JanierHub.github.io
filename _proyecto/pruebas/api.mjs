@@ -1,0 +1,50 @@
+import assert from 'assert'; const B='http://localhost:8000/coco/';
+let IP='10.0.0.1'; export const call=async(r,d={},t)=>{const x=await fetch(B+r,{method:'POST',headers:{'content-type':'application/json','x-forwarded-for':IP,...(t?{authorization:'Bearer '+t}:{})},body:JSON.stringify(d)});return{s:x.status,...{b:await x.json()}}};
+let r=await call('tienda'); assert.equal(r.s,200,JSON.stringify(r)); assert.equal(r.b.productos.length,5); const P=r.b.productos;
+assert.equal((await call('panel/resumen')).s,401); assert.equal((await call('panel/pedidos',{},'0'.repeat(64))).s,401);
+assert.equal((await call('entrar',{correo:'admin@ejemplo.com',clave:''})).s,401);
+assert.equal((await call('activar',{codigo:'x'.repeat(30),correo:'admin@ejemplo.com',clave:'clavelarga1234'})).s,403);
+r=await call('activar',{codigo:'abababababababababababababababababababababababab',correo:'admin@ejemplo.com',clave:'prueba-local-1234'}); assert.equal(r.s,200,JSON.stringify(r)); let T=r.b.token;
+assert.equal((await call('activar',{codigo:'abababababababababababababababababababababababab',correo:'admin@ejemplo.com',clave:'prueba-local-1234'})).s,403);
+r=await call('entrar',{correo:' Admin@ejemplo.com',clave:'prueba-local-1234'}); assert.equal(r.s,200); T=r.b.token;
+const base={nombre:'Ana Prueba',celular:'+57 300 123 4567',direccion:'Calle 1 # 2-3',acepta:true,metodo:'nequi'};
+r=await call('pedir',{...base,items:[{id:P[0].id,cantidad:2,precio:1},{id:P[1].id,cantidad:3}],total:1}); assert.equal(r.s,200,JSON.stringify(r)); assert.equal(r.b.total,22000); const K=r.b.token;
+assert.equal((await call('pedir',{...base,items:[{id:P[0].id,cantidad:-2}]})).s,400);
+assert.equal((await call('pedir',{...base,items:[{id:P[0].id,cantidad:0}]})).s,409);
+r=await call('panel/existencias',{id:P[1].id,cambio:6},T); assert.equal(r.s,200,JSON.stringify(r));
+r=await call('pedir',{...base,metodo:'efectivo',items:[{id:P[1].id,cantidad:7}]}); assert.equal(r.s,409); 
+r=await call('pedir',{...base,metodo:'efectivo',items:[{id:P[1].id,cantidad:4}]}); assert.equal(r.s,200);
+r=await call('panel/pedidos',{estado:'activos'},T); assert.equal(r.b.length,2,JSON.stringify(r)); const o=r.b[0];
+let pr=(await call('panel/productos',{},T)).b.find(x=>x.id===P[1].id); assert.equal(pr.existencias,2);
+await call('panel/estado',{id:o.id,estado:'cancelado'},T); pr=(await call('panel/productos',{},T)).b.find(x=>x.id===P[1].id); assert.equal(pr.existencias,6);
+const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+r=await call('pagar',{token:K,referencia:'M1234567',comprobante:png}); assert.equal(r.s,200,JSON.stringify(r));
+r=await call('seguir',{token:K}); assert.equal(r.b.pago,'por_verificar'); assert.equal(r.b.nombre,'Ana'); assert.ok(!('direccion' in r.b));
+r=await call('panel/pedidos',{},T); const c=r.b.find(x=>x.comprobante); assert.equal((await fetch(B+'img/'+c.comprobante)).status,404); assert.ok((await call('panel/comprobante',{id:c.comprobante},T)).b.url.startsWith('data:image/png'));
+r=await call('panel/guardar_producto',{nombre:'Arequipe de coco',precio:7000,foto:png,existencias:''},T); assert.equal(r.s,200,JSON.stringify(r)); const id=r.b.id;
+let im=(await call('tienda')).b.productos.find(x=>x.id===id).imagen; assert.equal((await fetch(B+'img/'+im.slice(3))).status,200);
+r=await call('panel/guardar_producto',{id,nombre:'Arequipe',precio:7100,existencias:4,existencias_antes:null},T); assert.equal(r.s,200,JSON.stringify(r));
+assert.equal((await call('panel/guardar_producto',{id,nombre:'Arequipe',precio:7100,existencias:9,existencias_antes:1},T)).s,409);
+r=await call('panel/subir_precios',{porcentaje:10},T); assert.equal(r.b.cambiados,6); assert.equal((await call('tienda')).b.productos[0].precio,8800); await call('panel/subir_precios',{porcentaje:-9.09},T);
+r=await call('panel/guardar_ajustes',{mantenimiento:true},T); assert.equal(r.s,200); r=await call('tienda'); assert.equal(r.b.productos.length,0); assert.equal((await call('pedir',{...base,items:[{id:P[0].id,cantidad:1}]})).s,409); await call('panel/guardar_ajustes',{mantenimiento:false},T);
+for(const x of['resumen','movimientos','avisos','notificaciones','probar_aviso']){r=await call('panel/'+x,{id:P[1].id},T);assert.equal(r.s,200,x+JSON.stringify(r))}
+assert.equal((await call('panel/guardar_aviso',{texto:'Hoy hay cocadas recién hechas',tipo:'promo'},T)).s,200);
+assert.equal((await call('panel/activar_push',{endpoint:'https://evil.test/x',keys:{p256dh:'a'.repeat(20),auth:'aaaaaa'}},T)).s,400);
+assert.equal((await call('panel/borrar_producto',{id},T)).s,200); assert.equal((await call('panel/constructor',{},T)).s,404); assert.equal((await call('pedir',{...base,acepta:false,items:[{id:P[0].id,cantidad:1}]})).s,400);
+const hoy=(n=0)=>new Date(Date.now()+n*864e5).toLocaleDateString('en-CA',{timeZone:'America/Bogota'}), prod=async i=>(await call('panel/productos',{},T)).b.find(x=>x.id===i), v2=await prod(P[2].id);
+r=await call('panel/guardar_producto',{...v2,entrega_dias:'1'},T); assert.equal(r.s,200,JSON.stringify(r)); assert.equal((await call('tienda')).b.productos.find(x=>x.id===P[2].id).entrega_dias,1);
+{const {entrega_dias,...viejo}=await prod(P[2].id); await call('panel/guardar_producto',viejo,T); assert.equal((await prod(P[2].id)).entrega_dias,1);} assert.equal((await call('panel/guardar_producto',{...v2,entrega_dias:'99'},T)).s,400);
+r=await call('pedir',{...base,items:[{id:P[2].id,cantidad:1},{id:P[3].id,cantidad:1}]}); const Q=r.b; assert.equal((await call('seguir',{token:Q.token})).b.entrega,hoy(1)); assert.equal((await call('seguir',{token:K})).b.entrega,null);
+{const i=(await call('panel/pedidos',{},T)).b.find(x=>x.numero==Q.numero); assert.equal(i.entrega,hoy(1)); assert.equal((await call('panel/entrega',{id:i.id,fecha:hoy(3)},T)).s,200); assert.equal((await call('seguir',{token:Q.token})).b.entrega,hoy(3)); for(const f of['2026-02-31','mañana','2026-13-01'])assert.equal((await call('panel/entrega',{id:i.id,fecha:f},T)).s,400); assert.equal((await call('panel/entrega',{id:i.id,fecha:hoy()})).s,401); IP='10.0.0.2'; r=await call('pedir',{...base,items:[{id:P[0].id,cantidad:1}]}); assert.equal(r.s,200,JSON.stringify(r)); const Z=r.b, zi=(await call('panel/pedidos',{},T)).b.find(x=>x.numero==Z.numero); const est=async()=>(await call('seguir',{token:Z.token})).b.estado;
+await call('panel/entrega',{id:zi.id,fecha:hoy()},T); r=await call('cancelar',{token:Z.token}); assert.equal(r.s,409); assert.match(r.b.error,/menos de 10 horas/); assert.equal(await est(),'nuevo');
+await call('panel/estado',{id:zi.id,estado:'camino'},T); await call('panel/entrega',{id:zi.id,fecha:hoy(5)},T); assert.equal((await call('cancelar',{token:Z.token})).s,409); await call('panel/estado',{id:zi.id,estado:'preparando'},T); await call('pagar',{token:Z.token,referencia:'M555555'});
+assert.equal((await call('cancelar',{token:'f'.repeat(32)})).s,404); assert.equal((await call('cancelar',{token:Z.token})).s,200); assert.equal(await est(),'cancelado'); assert.equal((await call('cancelar',{token:Z.token})).s,200);
+{const n=(await call('panel/notificaciones',{},T)).b.filter(x=>x.titulo==='Pedido cancelado #'+Z.numero); assert.equal(n.length,1); assert.match(n[0].detalle,/8\.000/);} assert.ok(!('cancela_horas' in (await call('tienda')).b.ajustes)); r=await call('panel/guardar_ajustes',{entrega_hora:'6',cancela_horas:'12'},T); assert.equal(r.b.cancela_horas,12); assert.ok(!('cancela_horas' in (await call('tienda')).b.ajustes)); await call('panel/guardar_ajustes',{entrega_hora:8,cancela_horas:10},T);
+await call('panel/entrega',{id:i.id,fecha:''},T); assert.equal((await call('seguir',{token:Q.token})).b.entrega,null);}
+await call('panel/guardar_producto',{...v2,entrega_dias:null},T); assert.equal((await prod(P[2].id)).entrega_dias,null);
+{const c=new Date(Date.now()-5*36e5), d=c.getUTCDay(), todo=Array(7).fill(['00:00','23:59']), sin=todo.map((x,i)=>i===d?null:x), G=(h)=>call('panel/guardar_ajustes',{horas:h},T); IP='10.0.0.3';
+for(const h of[{activo:true,dias:Array(7).fill(null)},{activo:true,dias:todo.map(()=>['17:00','08:00'])},{activo:true,dias:[['8','9']]},{activo:true,dias:todo.map(()=>['25:00','26:00'])}])assert.equal((await G(h)).s,400);
+assert.equal((await G({activo:true,dias:sin})).s,200); r=await call('tienda'); assert.equal(r.b.ajustes.abierta,false); assert.equal(r.b.ajustes.abre,'Abrimos mañana a las 12:00 a. m.'); r=await call('pedir',{...base,items:[{id:P[0].id,cantidad:1}]}); assert.equal(r.s,409); assert.match(r.b.error,/cerrados/);
+if(c.toISOString().slice(11,16)<'23:58'){await G({activo:true,dias:todo}); r=await call('tienda'); assert.equal(r.b.ajustes.abierta,true); assert.equal((await call('pedir',{...base,items:[{id:P[0].id,cantidad:1}]})).s,200);}
+await G({activo:true,dias:[null,['08:00','17:00'],['08:00','17:00'],['08:00','17:00'],['08:00','17:00'],['08:00','17:00'],['08:00','12:30']]}); assert.equal((await call('tienda')).b.ajustes.horario,'Lunes a viernes, 8:00 a. m. a 5:00 p. m.; sábado, 8:00 a. m. a 12:30 p. m.'); await G({activo:false,dias:sin}); assert.equal((await call('tienda')).b.ajustes.abierta,true);}
+r=await call('panel/resumen',{},T); console.log(JSON.stringify(r.b).slice(0,900)); console.log('API OK');
