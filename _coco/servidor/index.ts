@@ -68,6 +68,19 @@ async function avisar(titulo: string, detalle: string) {
 const enFondo = (p: Promise<unknown>) => { const E = (globalThis as any).EdgeRuntime; if (E?.waitUntil) E.waitUntil(p); else p.catch(() => {}); };
 const VISIBLES = ["nombre", "frase", "abierta", "mantenimiento", "mensaje_mantenimiento", "acepta_nequi", "nequi", "nequi_titular", "acepta_efectivo", "domicilio", "gratis_desde", "minimo", "whatsapp", "horario", "zona", "musica"];
 const ajustes = async () => (await sql`select datos from coco.ajustes where id=1`)[0].datos as Record<string, any>;
+// Horario semanal de Ajustes: { activo, dias: 7 veces ["08:00","17:00"] o null }, empezando en domingo. Hora de Colombia (sin cambio de hora).
+const DIA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+const hora12 = (h: string) => { const [a, b] = h.split(":").map(Number); return `${a % 12 || 12}:${String(b).padStart(2, "0")} ${a < 12 ? "a. m." : "p. m."}`; };
+function horario(a: Record<string, any>) {
+  if (!a.horas?.activo) return { abierto: true, abre: "", texto: "" }; const c = new Date(Date.now() - 5 * 36e5), hoy = c.getUTCDay(), hm = c.toISOString().slice(11, 16), D = a.horas.dias as ([string, string] | null)[];
+  const abierto = !!D[hoy] && hm >= D[hoy]![0] && hm < D[hoy]![1]; let abre = "";
+  if (!abierto) for (let i = 0; i < 8; i++) { const n = (hoy + i) % 7, x = D[n]; if (x && (i > 0 || hm < x[0])) { abre = `Abrimos ${i === 0 ? "hoy" : i === 1 ? "mañana" : "el " + DIA[n]} a las ${hora12(x[0])}`; break; } }
+  const g: { de: number; a: number; h: string }[] = []; for (const n of [1, 2, 3, 4, 5, 6, 0]) { const x = D[n]; if (!x) continue; const h = `${hora12(x[0])} a ${hora12(x[1])}`, u = g.at(-1); if (u && u.h === h && (u.a + 1) % 7 === n) u.a = n; else g.push({ de: n, a: n, h }); }
+  const t = g.map((x) => `${DIA[x.de]}${x.de === x.a ? "" : ((x.de + 1) % 7 === x.a ? " y " : " a ") + DIA[x.a]}, ${x.h}`).join("; "); return { abierto, abre, texto: t.charAt(0).toUpperCase() + t.slice(1) };
+}
+const revisaHoras = (v: any) => { const D = v?.dias; if (!Array.isArray(D) || D.length !== 7) throw new Falla("Revisa el horario."); const H = /^([01]\d|2[0-3]):[0-5]\d$/;
+  const dias = D.map((x: any, i: number) => { if (!x) return null; if (!H.test(x[0]) || !H.test(x[1])) throw new Falla(`Completa las horas del ${DIA[i]}.`); if (x[0] >= x[1]) throw new Falla(`El ${DIA[i]} debe cerrar después de abrir.`); return [x[0], x[1]]; });
+  if (v.activo && !dias.some(Boolean)) throw new Falla("Marca al menos un día abierto, o apaga el horario."); return { activo: !!v.activo, dias }; };
 async function sesion(req: Request) {
   const t = (req.headers.get("authorization") ?? "").replace(/^Bearer /, ""); if (!/^[0-9a-f]{64}$/.test(t)) throw new Falla("Inicia sesión.", 401);
   const h = await sha(t); const r = await sql`select 1 from coco.sesiones where token=${h} and vence>now()`; if (!r.length) throw new Falla("Tu sesión venció. Entra de nuevo.", 401); return h;
@@ -77,14 +90,15 @@ async function nuevaSesion() { const t = azar(); await sql`delete from coco.sesi
 
 const publicas: Record<string, (d: any, ip: string, req: Request) => Promise<unknown>> = {
   async tienda() {
-    const a = await ajustes(); const s: Record<string, any> = {}; for (const k of VISIBLES) s[k] = a[k]; if (!a.acepta_nequi) s.nequi = "";
+    const a = await ajustes(); const s: Record<string, any> = {}; for (const k of VISIBLES) s[k] = a[k]; if (!a.acepta_nequi) s.nequi = ""; const h = horario(a); if (h.texto) s.horario = h.texto; if (!h.abierto && s.abierta !== false) { s.abierta = false; s.abre = h.abre; }
     if (a.mantenimiento) return { ajustes: s, productos: [], avisos: [] };
-    const productos = await sql`select id,nombre,descripcion,precio,precio_antes,unidad,categoria,imagen,color,destacado,existencias=0 as agotado,case when existencias<=alerta_en then existencias end as quedan,existencias as maximo from coco.productos where visible order by orden,nombre`;
+    const productos = await sql`select id,nombre,descripcion,precio,precio_antes,unidad,categoria,imagen,color,destacado,entrega_dias,existencias=0 as agotado,case when existencias<=alerta_en then existencias end as quedan,existencias as maximo from coco.productos where visible order by orden,nombre`;
     const avisos = await sql`select id,texto,tipo from coco.avisos where activo and (hasta is null or hasta>now()) order by creado desc limit 5`;
     return { ajustes: s, productos: productos.map((p) => ({ ...p, maximo: p.maximo === null ? 500 : Math.min(p.maximo, 500), agotado: !!p.agotado })), avisos };
   },
   async pedir(d, ip) {
     if (d.sitio_web) return { numero: 0, token: "0", total: 0 };
+    const h = horario(await ajustes()); if (!h.abierto) throw new Falla(`Ahora estamos cerrados. ${h.abre}`, 409);
     await limite("pedir:" + ip, 8, 60, "Has hecho varios pedidos seguidos. Espera un rato o escríbenos."); await limite("pedir:todos", 150, 60, "Hay muchos pedidos en este momento. Intenta en unos minutos.");
     const celular = String(d.celular ?? "").replace(/\D/g, "").replace(/^57(?=3\d{9}$)/, ""); if (!/^3\d{9}$/.test(celular)) throw new Falla("Escribe un celular colombiano de 10 dígitos.");
     if (d.acepta !== true) throw new Falla("Debes aceptar el uso de tus datos para la entrega.");
@@ -96,7 +110,7 @@ const publicas: Record<string, (d: any, ip: string, req: Request) => Promise<unk
     return { numero: r.numero, token: r.token, total: r.total };
   },
   async seguir(d) {
-    const [p] = await sql`select numero,nombre,items,subtotal,domicilio,total,estado,metodo,pago,referencia,comprobante is not null as con_comprobante,creado from coco.pedidos where token=${txt(d.token, 64)} and creado>now()-interval '60 days'`; if (!p) throw new Falla("No encontramos ese pedido.", 404); return { ...p, nombre: p.nombre.split(" ")[0] };
+    const [p] = await sql`select numero,nombre,items,subtotal,domicilio,total,estado,metodo,pago,referencia,comprobante is not null as con_comprobante,entrega::text,creado from coco.pedidos where token=${txt(d.token, 64)} and creado>now()-interval '60 days'`; if (!p) throw new Falla("No encontramos ese pedido.", 404); return { ...p, nombre: p.nombre.split(" ")[0] };
   },
   async pagar(d, ip) {
     await limite("pagar:" + ip, 12, 60);
@@ -107,6 +121,18 @@ const publicas: Record<string, (d: any, ip: string, req: Request) => Promise<unk
     await sql`update coco.pedidos set referencia=${ref},comprobante=coalesce(${img}::uuid,comprobante),pago='por_verificar',actualizado=now() where id=${p.id}`;
     await sql`insert into coco.notificaciones(tipo,titulo,detalle,pedido) values('pago',${"Pago por verificar #" + p.numero},${"El cliente dice que pagó por Nequi. Compruébalo en tu app de Nequi antes de aprobar."},${p.id})`;
     enFondo(avisar(`Pago por verificar #${p.numero}`, "Revisa tu Nequi y confírmalo en el panel.")); return { ok: true };
+  },
+  // El cliente cancela su pedido. Cerca de la entrega ya no se puede: las horas se cuentan desde la hora de entregas de Ajustes.
+  async cancelar(d, ip) {
+    await limite("cancelar:" + ip, 10, 60); const a = await ajustes(), horas = a.cancela_horas ?? 10, hora = a.entrega_hora ?? 8;
+    const p = await sql.begin(async (t) => {
+      const [p] = await t`select id,numero,estado,metodo,pago,total,entrega is null as sin_fecha,now()>(entrega+make_interval(hours=>${hora}::int)) at time zone 'America/Bogota'-make_interval(hours=>${horas}::int) as tarde from coco.pedidos where token=${txt(d.token, 64)} for update`; if (!p) throw new Falla("No encontramos ese pedido.", 404);
+      if (p.estado === "cancelado") return null; if (p.estado === "entregado") throw new Falla("Este pedido ya fue entregado.", 409); if (p.estado === "camino") throw new Falla("Tu pedido ya va en camino y no se puede cancelar.", 409);
+      if (p.sin_fecha && p.estado !== "nuevo") throw new Falla("Tu pedido ya se está preparando y no se puede cancelar.", 409); if (p.tarde) throw new Falla(`Ya no se puede cancelar: faltan menos de ${horas} horas para la entrega.`, 409);
+      await t`select coco.cambiar_estado(${p.id},'cancelado')`; const pago = p.metodo === "nequi" && ["pagado", "por_verificar"].includes(p.pago);
+      await t`insert into coco.notificaciones(tipo,titulo,detalle,pedido) values('pedido',${"Pedido cancelado #" + p.numero},${"Lo canceló el cliente." + (pago ? ` Dice que pagó $${Number(p.total).toLocaleString("es-CO")} por Nequi: revisa si debes devolverlo.` : "")},${p.id})`; return { numero: p.numero, pago };
+    });
+    if (p) enFondo(avisar(`Pedido cancelado #${p.numero}`, p.pago ? "Lo canceló el cliente. Revisa si debes devolver el pago." : "Lo canceló el cliente.")); return { ok: true };
   },
   async entrar(d, ip) {
     await limite("entrar:" + ip, 8, 15); await limite("entrar:todos", 60, 15);
@@ -119,7 +145,7 @@ const publicas: Record<string, (d: any, ip: string, req: Request) => Promise<unk
     if (!r.length) throw new Falla("El correo no coincide, o este enlace ya se usó o venció.", 403); await sql`delete from coco.sesiones`; return nuevaSesion();
   },
 };
-const CAMPOS_AJ: Record<string, (v: any) => any> = { nombre: (v) => txt(v, 40, 1, "nombre"), frase: (v) => txt(v, 120), abierta: Boolean, mantenimiento: Boolean, mensaje_mantenimiento: (v) => txt(v, 200), acepta_nequi: Boolean, nequi: (v) => { const s = String(v ?? "").replace(/\D/g, ""); if (!/^3\d{9}$/.test(s)) throw new Falla("El Nequi debe ser un celular de 10 dígitos."); return s; }, nequi_titular: (v) => txt(v, 60), acepta_efectivo: Boolean, domicilio: (v) => ent(v), gratis_desde: (v) => ent(v), minimo: (v) => ent(v), whatsapp: (v) => { const s = String(v ?? "").replace(/\D/g, ""); if (s && !/^3\d{9}$/.test(s)) throw new Falla("El WhatsApp debe tener 10 dígitos."); return s; }, horario: (v) => txt(v, 120), zona: (v) => txt(v, 120), musica: Boolean };
+const CAMPOS_AJ: Record<string, (v: any) => any> = { nombre: (v) => txt(v, 40, 1, "nombre"), frase: (v) => txt(v, 120), abierta: Boolean, mantenimiento: Boolean, horas: revisaHoras, mensaje_mantenimiento: (v) => txt(v, 200), acepta_nequi: Boolean, nequi: (v) => { const s = String(v ?? "").replace(/\D/g, ""); if (!/^3\d{9}$/.test(s)) throw new Falla("El Nequi debe ser un celular de 10 dígitos."); return s; }, nequi_titular: (v) => txt(v, 60), acepta_efectivo: Boolean, domicilio: (v) => ent(v), gratis_desde: (v) => ent(v), minimo: (v) => ent(v), whatsapp: (v) => { const s = String(v ?? "").replace(/\D/g, ""); if (s && !/^3\d{9}$/.test(s)) throw new Falla("El WhatsApp debe tener 10 dígitos."); return s; }, entrega_hora: (v) => ent(v, 23), cancela_horas: (v) => ent(v, 240), horario: (v) => txt(v, 120), zona: (v) => txt(v, 120), musica: Boolean };
 const privadas: Record<string, (d: any, h: string, req: Request) => Promise<unknown>> = {
   async resumen() {
     const [n] = await sql`select (select count(*)::int from coco.notificaciones where not leida) sin_leer,(select count(*)::int from coco.pedidos where estado='nuevo') nuevos,(select count(*)::int from coco.pedidos where pago='por_verificar' and estado<>'cancelado') por_verificar,(select coalesce(max(id),0)::int from coco.notificaciones) ultima`;
@@ -128,16 +154,17 @@ const privadas: Record<string, (d: any, h: string, req: Request) => Promise<unkn
     const dias = await sql`select to_char(g,'YYYY-MM-DD') dia,coalesce(sum(p.total),0)::int total from generate_series(${B}-6,${B},interval '1 day') g left join coco.pedidos p on (p.creado at time zone 'America/Bogota')::date=g::date and p.estado<>'cancelado' group by g order by g`;
     const top = await sql`select x->>'nombre' nombre,sum((x->>'cantidad')::int)::int cantidad from coco.pedidos,jsonb_array_elements(items) x where estado<>'cancelado' and creado>now()-interval '30 days' group by 1 order by 2 desc limit 5`;
     const bajos = await sql`select id,nombre,existencias,unidad from coco.productos where existencias<=alerta_en order by existencias limit 10`;
-    return { ...n, ventas: v, dias, top, bajos, ajustes: await ajustes(), push: (await vapid()).pub, correo: (await sql`select correo from coco.admin`)[0].correo, correo_activo: !!Deno.env.get("RESEND_API_KEY") };
+    return { ...n, ventas: v, dias, top, bajos, ajustes: await ajustes(), abre: horario(await ajustes()).abre, push: (await vapid()).pub, correo: (await sql`select correo from coco.admin`)[0].correo, correo_activo: !!Deno.env.get("RESEND_API_KEY") };
   },
-  pedidos: async (d) => { const q = txt(d.buscar, 60), e = txt(d.estado, 20); return sql`select id,numero,token,nombre,celular,direccion,barrio,indicaciones,notas,items,subtotal,domicilio,total,estado,metodo,pago,referencia,comprobante,nota_admin,creado from coco.pedidos where (${e}='' or (${e}='activos' and estado in('nuevo','preparando','camino')) or estado=${e}) and (${q}='' or nombre ilike ${"%" + q + "%"} or celular like ${"%" + q + "%"} or numero::text=${q}) order by creado desc limit ${d.todos ? 2000 : 150}`; },
+  pedidos: async (d) => { const q = txt(d.buscar, 60), e = txt(d.estado, 20); return sql`select id,numero,token,nombre,celular,direccion,barrio,indicaciones,notas,items,subtotal,domicilio,total,estado,metodo,pago,referencia,comprobante,nota_admin,entrega::text,creado from coco.pedidos where (${e}='' or (${e}='activos' and estado in('nuevo','preparando','camino')) or estado=${e}) and (${q}='' or nombre ilike ${"%" + q + "%"} or celular like ${"%" + q + "%"} or numero::text=${q}) order by creado desc limit ${d.todos ? 2000 : 150}`; },
   async estado(d) { const e = txt(d.estado, 20); if (!["nuevo", "preparando", "camino", "entregado", "cancelado"].includes(e)) throw new Falla("Estado no válido."); await sql`select coco.cambiar_estado(${uuid(d.id)},${e})`; return { ok: true }; },
   async pago(d) { const p = txt(d.pago, 20); if (!["pendiente", "pagado", "rechazado"].includes(p)) throw new Falla("Pago no válido."); await sql`update coco.pedidos set pago=${p},actualizado=now() where id=${uuid(d.id)}`; return { ok: true }; },
+  async entrega(d) { const f = txt(d.fecha, 10); if (f && (!/^20\d\d-\d\d-\d\d$/.test(f) || isNaN(Date.parse(f)) || new Date(f).toISOString().slice(0, 10) !== f)) throw new Falla("La fecha no es válida."); await sql`update coco.pedidos set entrega=${f || null}::date,actualizado=now() where id=${uuid(d.id)}`; return { ok: true }; },
   async nota(d) { await sql`update coco.pedidos set nota_admin=${txt(d.nota, 400)} where id=${uuid(d.id)}`; return { ok: true }; },
   async comprobante(d) { const [i] = await sql`select tipo,encode(datos,'base64') b from coco.imagenes where id=${uuid(d.id)}`; if (!i) throw new Falla("No está la imagen.", 404); return { url: `data:${i.tipo};base64,${i.b.replace(/\n/g, "")}` }; },
   productos: async () => sql`select * from coco.productos order by orden,nombre`,
   async guardar_producto(d) {
-    const c = { nombre: txt(d.nombre, 80, 1, "nombre"), descripcion: txt(d.descripcion, 300), precio: ent(d.precio), precio_antes: d.precio_antes ? ent(d.precio_antes) : null, unidad: txt(d.unidad, 30) || "unidad", categoria: txt(d.categoria, 40) || "Coco", color: /^#[0-9a-f]{6}$/i.test(d.color) ? d.color : "#19b7a8", alerta_en: ent(d.alerta_en ?? 5, 100000), visible: d.visible !== false, destacado: !!d.destacado, existencias: d.existencias === null || d.existencias === "" || d.existencias === undefined ? null : ent(d.existencias, 1000000) };
+    const c = { nombre: txt(d.nombre, 80, 1, "nombre"), descripcion: txt(d.descripcion, 300), precio: ent(d.precio), precio_antes: d.precio_antes ? ent(d.precio_antes) : null, unidad: txt(d.unidad, 30) || "unidad", categoria: txt(d.categoria, 40) || "Coco", color: /^#[0-9a-f]{6}$/i.test(d.color) ? d.color : "#19b7a8", alerta_en: ent(d.alerta_en ?? 5, 100000), visible: d.visible !== false, destacado: !!d.destacado, existencias: d.existencias === null || d.existencias === "" || d.existencias === undefined ? null : ent(d.existencias, 1000000), ...("entrega_dias" in d ? { entrega_dias: d.entrega_dias === null || d.entrega_dias === "" ? null : ent(d.entrega_dias, 30) } : {}) };
     const img = d.foto ? { imagen: "id:" + await guardarImagen(d.foto, true) } : {};
     if (d.id) { const id = uuid(d.id); return sql.begin(async (t) => {
         const [v] = await t`select existencias,imagen from coco.productos where id=${id} for update`; if (!v) throw new Falla("Ese producto ya no existe.", 404);
@@ -185,3 +212,4 @@ Deno.serve(async (req) => {
     console.error(e); return json({ error: "Algo falló. Intenta de nuevo." }, 500);
   }
 });
+// Copia publicada 4

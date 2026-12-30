@@ -72,6 +72,16 @@ declare o coco.pedidos; x jsonb; begin
     perform coco.mover((x->>'id')::uuid,-(x->>'cantidad')::int,'Reactivado #'||o.numero); end loop; end if;
   update coco.pedidos set estado=e, actualizado=now(), pago=case when e='entregado' and metodo='efectivo' then 'pagado' else pago end where id=i; end $$;
 revoke all on all functions in schema coco from public;
+-- Cuándo llega: días por producto y fecha por pedido (la fecha se calcula sola al crear el pedido)
+alter table coco.productos add column entrega_dias smallint check(entrega_dias between 0 and 30);
+alter table coco.pedidos add column entrega date;
+create function coco.poner_entrega() returns trigger language plpgsql set search_path='' as $$
+begin
+  if new.entrega is null then
+    select (now() at time zone 'America/Bogota')::date + max(p.entrega_dias)::int into new.entrega from jsonb_array_elements(new.items) x join coco.productos p on p.id=(x->>'id')::uuid;
+  end if; return new; end $$;
+create trigger poner_entrega before insert on coco.pedidos for each row execute function coco.poner_entrega();
+revoke all on function coco.poner_entrega() from public;
 
 insert into coco.ajustes(datos) values('{"nombre":"Coco","frase":"Coco rallado, cocadas, coco melado y agua de coco","abierta":true,"mantenimiento":false,"mensaje_mantenimiento":"Estamos haciendo mejoras. Volvemos pronto.","acepta_nequi":true,"nequi":"3028359211","nequi_titular":"","acepta_efectivo":true,"domicilio":0,"gratis_desde":0,"minimo":0,"whatsapp":"","horario":"","zona":"","musica":true}');
 insert into coco.admin(correo) values('admin@ejemplo.com');

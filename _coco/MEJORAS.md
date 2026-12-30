@@ -39,8 +39,15 @@ No usar la base real.
 - 29 dic 2026 (sesión de la noche, solo panel, sin tocar el servidor):
   - Modo mostrador (Inicio): pantalla completa que no se apaga, alarma fuerte cada 6 segundos hasta aceptar o callar cada pedido, y vuelve solo si llega uno mientras se mira Pedidos. Avisa si no hay internet, si el sonido está apagado o si el celular no deja mantener la pantalla encendida. Dura hasta tocar Salir o cerrar la pestaña (`sessionStorage`).
   - Cartel con código QR (Inicio, Tu tienda): imagen tamaño carta con el nombre de la tienda para compartir, descargar o imprimir. `coco-panel/qr.svg` apunta a `https://janierhub.github.io/coco/`; si cambia el enlace, hay que hacerlo de nuevo. Prueba de los dos: `pruebas/mostrador.py`.
+- 29 dic 2026, pedido por Janier (tienda, panel y servidor):
+  - Cuándo llega: cada producto o paquete tiene `entrega_dias` (vacío = no se muestra). El pedido guarda su fecha `entrega` (el mayor plazo de lo pedido) con un disparador en la base, contando días de Colombia. En el panel se ve y se elige por días ("Al día siguiente", "Dos días después"); al cliente le sale la fecha completa. Cambiar un producto no mueve pedidos ya hechos.
+  - El cliente puede cancelar su pedido (`cancelar`). No puede si faltan menos de 10 horas para la entrega; el límite no se anuncia, solo sale al intentarlo (así lo pidió Janier). Las horas y la hora en que empiezan las entregas (8 a. m. de fábrica) están en Ajustes. Sin fecha de entrega, solo se puede mientras esté "Nuevo". Avisa al panel y dice si hay que devolver un pago.
+  - Horario por día en Ajustes: la tienda abre y cierra sola y dice cuándo abre. El servidor también rechaza pedidos fuera de hora. Viene apagado.
+  - Pruebas: `pruebas/entrega.py` y `pruebas/horario.py`.
 
 ## Descubierto
+- Un pedido para "el mismo día" casi siempre queda dentro de las 10 horas, así que no se puede cancelar.
+- Orden para publicar cambios de servidor: migración, función y por último la tienda. `servidor/schema.sql` es la base completa desde cero, no se corre sobre la real.
 - El modo mostrador solo suena con el panel abierto y a la vista. Con el celular bloqueado o en otra app dependen de las notificaciones. El sonido usa el volumen multimedia; en iPhone, el interruptor de silencio lo puede callar. Está probado en Chromium simulado, no en un celular real.
 - 29 dic 2026: se publicó `coco/app.js` con un error de sintaxis y la tienda no cargó durante minuto y medio. Causa: publicar en el mismo comando que las pruebas, sin frenar si fallan. Regla: `set -e`, y `git push` solo después de ver las pruebas en verde.
 - "Mis pedidos" vive en el navegador de cada celular (`coco-pedidos`) y el servidor solo entrega un pedido a quien tenga su código secreto. En iPhone, la app instalada no comparte esa lista con Safari. Si el cliente cambia de celular o borra datos, pierde la lista, no el pedido.
@@ -54,6 +61,9 @@ No usar la base real.
 - La comanda se probó como PDF, no en una impresora real.
 
 ## Necesita a Janier
+- Elegir el nombre del negocio (propuesta: Palma y Panela) y ponerlo en Ajustes.
+- Decidir si la app pasa a un repositorio propio.
+- Llenar y encender el horario; revisar la hora en que empiezan las entregas.
 - Probar el modo mostrador en el celular de su papá y decir si suena bastante fuerte.
 - Llenar en Ajustes el celular de atención, el horario y la zona de entregas si están vacíos (la zona ayuda a que Mapa encuentre la dirección).
 - Cuenta de Google Play Console, si decide publicar en Play Store. La clave de firma nunca va en este repositorio.
